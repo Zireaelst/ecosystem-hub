@@ -12,7 +12,7 @@ import { StatusPill } from '@/components/status-pill'
 import { AnswerFields, type AnswerField, type Answers } from '@/components/answer-fields'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
+import { Field } from '@/components/field'
 import { Textarea } from '@/components/ui/textarea'
 import { useActionToast } from '@/hooks/use-action-toast'
 import { PROJECT_MATURITY, type ProjectMaturity } from '@/lib/project-maturity'
@@ -157,11 +157,9 @@ export function SubmitForm(props: {
           <span>This project is based on a pre-existing idea or codebase</span>
         </label>
         {preexistingIdea && (
-          <div className="space-y-2">
-            <Label htmlFor="built">Explain what was built during the hackathon</Label>
-            <p className="text-xs text-fg-faint">Clearly separate pre-existing work from new contributions, and mention significant changes or optimisations.</p>
-            <Textarea id="built" rows={5} value={builtDuringEvent} onChange={(e) => setBuilt(e.target.value)} maxLength={5000} placeholder="New features, functionality or improvements developed during this event." />
-          </div>
+          <Field id="built" label="Explain what was built during the hackathon" required hint="Clearly separate pre-existing work from new contributions, and mention significant changes or optimisations.">
+            <Textarea id="built" required rows={5} value={builtDuringEvent} onChange={(e) => setBuilt(e.target.value)} maxLength={5000} placeholder="New features, functionality or improvements developed during this event." />
+          </Field>
         )}
       </fieldset>
 

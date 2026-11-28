@@ -1,10 +1,11 @@
 import { createSentryTunnelRoute } from '@sentry/nextjs/tunnel'
 
-// Browser GlitchTip events arrive here (via the /monitoring rewrite from withSentryConfig's
-// tunnelRoute). Only envelopes for our own browser DSN are forwarded (403 otherwise), so this is
+// Browser GlitchTip events arrive here (via the /monitoring rewrite in next.config.ts).
+// Only envelopes for our own browser DSN are forwarded (403 otherwise), so this is
 // no open proxy. Per-IP and global request caps in src/proxy.ts, size cap below.
 // The SDK forwarder sends user-agent, sec-ch-ua*, origin, referer and the client IP (as
-// X-Sentry-Forwarded-For). We drop the IP headers (no plain IPs in GlitchTip) and referer
+// X-Sentry-Forwarded-For). We drop the IP headers (no plain IPs in GlitchTip; Cloudflare in front of
+// GlitchTip also answers a forwarded cf-connecting-ip with Error 1000, dropping every event) and referer
 // (may carry a sign-in query string) before forwarding. Cookies are never forwarded.
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN?.trim()
 const DROP = ['cf-connecting-ip', 'x-vercel-forwarded-for', 'x-forwarded-for', 'x-real-ip', 'referer']
