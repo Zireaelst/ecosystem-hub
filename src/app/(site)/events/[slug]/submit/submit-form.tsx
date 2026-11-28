@@ -29,7 +29,8 @@ function NewProjectDialog({ onCreated, primary, countries, defaultCountry }: { o
       <DialogTrigger asChild>
         <Button type="button" variant={primary ? 'default' : 'outline'} size={primary ? 'default' : 'sm'}><Plus aria-hidden /> New project</Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl">
+      {/* A long form: a stray tap outside or Escape must not close it and throw the input away. Cancel and the X still do. */}
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>New project</DialogTitle>
           <DialogDescription>Create it here - it’s selected for this submission when you save. Invite teammates from the project page.</DialogDescription>
@@ -90,6 +91,9 @@ export function SubmitForm(props: {
     <form
       className="grid gap-10"
       onSubmit={(e) => {
+        // The "New project" dialog and its milestone dialogs are React children of this form: their submit
+        // events bubble up here through the portal and would submit the selected project too.
+        if (e.target !== e.currentTarget) return
         e.preventDefault()
         run(async () => {
           const res = await submitToStage({ hackathonId: props.hackathonId, stageId: props.stageId, projectId, trackIds, answers, preexistingIdea, builtDuringEvent })

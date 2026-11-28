@@ -37,9 +37,15 @@ const tagged = z
   .pipe(z.array(z.object({ tag: z.string(), url: httpUrlFor('Other websites: ') })).max(10, 'At most 10 links'))
 
 // Socials: the tag is a stable platform key - the user's pick if it's a known key, otherwise detected from the URL (or 'other').
+// The type select always has a value, so a row without a link is an empty row: dropped like in `tagged`.
 const socials = z
-  .array(z.object({ tag: z.string().optional(), url: httpUrl }).transform(({ tag, url }): { tag: SocialPlatformKey; url: string } => ({ tag: tag && isSocialPlatform(tag) ? tag : (detectPlatform(url) ?? 'other'), url })))
-  .max(10, 'At most 10 links')
+  .array(z.object({ tag: z.string().optional(), url: z.string().trim() }))
+  .transform((rows) => rows.filter((r) => r.url))
+  .pipe(
+    z
+      .array(z.object({ tag: z.string().optional(), url: httpUrlFor('Socials: ') }).transform(({ tag, url }): { tag: SocialPlatformKey; url: string } => ({ tag: tag && isSocialPlatform(tag) ? tag : (detectPlatform(url) ?? 'other'), url })))
+      .max(10, 'At most 10 links'),
+  )
 
 /** A calendar date as `YYYY-MM-DD` (no time, no zone - a launch day or a milestone's target day). */
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date').refine((d) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d), 'Pick a valid date')
@@ -72,7 +78,11 @@ export const projectFieldsSchema = z
     logoUrl: optionalUrl,
     coverUrl: optionalUrl,
     screenshots: z.array(httpUrl).max(5, 'At most 5 screenshots'),
-    deployedAddresses: z.array(z.object({ address: z.string().trim().min(1, 'Address is required').max(120, 'Address: max 120 characters'), tag: z.string().trim().max(40, 'Tag: max 40 characters'), network: z.enum(NETWORK_KEYS).default(DEFAULT_NETWORK) })).max(20),
+    // A row added with "Add address" and left empty is dropped, like in `tagged`.
+    deployedAddresses: z
+      .array(z.object({ address: z.string().trim(), tag: z.string().trim().max(40, 'Tag: max 40 characters'), network: z.enum(NETWORK_KEYS).default(DEFAULT_NETWORK) }))
+      .transform((rows) => rows.filter((r) => r.address || r.tag))
+      .pipe(z.array(z.object({ address: z.string().min(1, 'Deployed addresses: every row needs an address').max(120, 'Address: max 120 characters'), tag: z.string(), network: z.enum(NETWORK_KEYS) })).max(20)),
     websiteUrl: optionalUrl,
     websites: tagged,
     socials,

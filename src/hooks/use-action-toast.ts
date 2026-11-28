@@ -4,6 +4,7 @@ import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { reloadIfStale } from '@/components/layout/stale-deploy-reload'
+import { captureClientError } from '@/lib/monitoring-client'
 
 type Result = { ok: true; data?: unknown } | { ok: false; error: string }
 
@@ -20,7 +21,10 @@ export function useActionToast() {
           res = await fn()
         } catch (err) {
           // A dropped connection must not reach the error boundary: it replaces the page and the form is gone.
-          if (!reloadIfStale(err)) toast.error('Couldn’t reach the server - check your connection and try again.')
+          if (!reloadIfStale(err)) {
+            toast.error('Couldn’t reach the server - check your connection and try again.')
+            captureClientError(err as Error) // the form survives now, but we still want to see how often this happens
+          }
           return resolve(false)
         }
         if (!res.ok) {

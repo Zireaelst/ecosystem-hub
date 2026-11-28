@@ -106,6 +106,14 @@ test('other websites: an empty row is dropped, a tag without a link names the fi
   assert.deepEqual(issue?.path, ['websites', 0, 'url'])
 })
 
+test('deployed addresses and socials: an empty row is dropped, a half-filled one names the field', () => {
+  const p = projectFieldsSchema.parse({ ...base, deployedAddresses: [{ tag: '', address: ' ' }, { tag: 'Token', address: '0xabc' }], socials: [{ tag: 'other', url: '' }, { tag: 'x', url: 'x.com/snowpay' }] })
+  assert.deepEqual(p.deployedAddresses.map((a) => a.address), ['0xabc'])
+  assert.deepEqual(p.socials.map((s) => s.url), ['https://x.com/snowpay'])
+  assert.equal(parse({ deployedAddresses: [{ tag: 'Token', address: '' }] }).error?.issues[0]?.message, 'Deployed addresses: every row needs an address')
+  assert.equal(parse({ socials: [{ tag: 'x', url: 'not a link' }] }).error?.issues[0]?.message, 'Socials: Enter a full link, e.g. https://example.com')
+})
+
 test('launch date is an optional real calendar day', () => {
   assert.equal(projectFieldsSchema.parse(base).launchDate, null)
   assert.equal(projectFieldsSchema.parse({ ...base, launchDate: '' }).launchDate, null)
