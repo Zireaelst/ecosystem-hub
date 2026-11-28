@@ -3,6 +3,7 @@
 import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { reloadIfStale } from '@/components/layout/stale-deploy-reload'
 
 type Result = { ok: true; data?: unknown } | { ok: false; error: string }
 
@@ -14,7 +15,14 @@ export function useActionToast() {
   const run = (fn: () => Promise<Result>, success: string, onOk?: () => void) =>
     new Promise<boolean>((resolve) =>
       start(async () => {
-        const res = await fn()
+        let res: Result
+        try {
+          res = await fn()
+        } catch (err) {
+          // A dropped connection must not reach the error boundary: it replaces the page and the form is gone.
+          if (!reloadIfStale(err)) toast.error('Couldn’t reach the server - check your connection and try again.')
+          return resolve(false)
+        }
         if (!res.ok) {
           toast.error(res.error)
           return resolve(false)
