@@ -83,6 +83,7 @@ export const auth = betterAuth({
         before: async (user) => ({ data: { ...user, name: user.name?.trim() || user.email.split('@')[0]! } }),
         // ?ref= cookie (set by src/proxy.ts) → credit the referrer. Never blocks sign-up.
         after: async (user, ctx) => {
+          logger.info({ event: 'auth.signup', userId: user.id }, 'auth')
           if (!ctx) return
           await attributeReferral(user.id, ctx.getCookie(REF_COOKIE)).catch((err) => logger.error({ err }, '[auth] referral attribution failed'))
           await ensureReferralCode(user.id).catch((err) => logger.error({ err }, '[auth] default referral code failed'))
@@ -115,7 +116,9 @@ export const auth = betterAuth({
         // Hackathon organiser/judge invites are by email; bind them on every
         // sign-in (invites for already-verified users bind at invite time), and
         // refresh the stored member-portal copy (tier + chapters).
-        after: async (session) => {
+        after: async (session, ctx) => {
+          // `via` is the Better Auth route (email code, provider callback, passkey), never a value the user sent.
+          logger.info({ event: 'auth.signin', userId: session.userId, via: ctx?.path }, 'auth')
           await bindInvitesForUser(session.userId).catch((err) => logger.error({ err }, '[auth] invite binding failed'))
           // Never throws.
           await refreshPortalProfile(session.userId)
@@ -202,6 +205,7 @@ export const auth = betterAuth({
         // server log as "[Better Auth]: Failed to run background task".
         const what = OTP_PURPOSE[type as keyof typeof OTP_PURPOSE] ?? OTP_PURPOSE['sign-in']
         await sendMail({
+          kind: `code:${type}`,
           to: email,
           subject: `${otp} is your team1 Ecosystem Hub ${what.label}`,
           text: `Your team1 Ecosystem Hub ${what.label} is ${otp}.\n\n${what.why}It expires in 5 minutes. If you didn't request it, ignore this email and don't share the code.`,

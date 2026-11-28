@@ -185,11 +185,12 @@ export const setAdvanced = action({ schema: z.object({ hackathonId: id, stageId:
         .catch((err) => { logger.error({ err }, '[judging] loading advance mails failed'); return [] })
       await Promise.allSettled(entries.flatMap((e) => e.submission.project.members.map((m) =>
         sendMail({
+          kind: 'stage-advanced',
           to: m.user.email,
           subject: `${e.submission.project.currentVersion?.name} advanced to ${next.name}`,
           text: `Congrats - your team advanced to "${next.name}" in ${h.event.name}.\n\n${siteUrl()}/events/${h.event.slug}`,
           html: brandedShell({ preheader: `You advanced to ${next.name}`, body: `<tr><td class="m-px" style="${CELL}"><p style="${PARA}">Congrats - <strong>${esc(e.submission.project.currentVersion?.name ?? 'your project')}</strong> advanced to <strong>${esc(next.name)}</strong> in ${esc(h.event.name)}.</p>${button(`${siteUrl()}/events/${h.event.slug}`, 'See what’s next')}</td></tr>` }),
-        }).catch((err) => logger.error({ err }, '[judging] mail failed')),
+        }).catch(() => {}), // logged by sendMail
       )))
     })
   }
