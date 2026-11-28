@@ -98,6 +98,33 @@ test('socials: a known platform key the user picked is kept; otherwise the platf
   ])
 })
 
+test('other websites: an empty row is dropped, a tag without a link names the field', () => {
+  const rows = [{ tag: '', url: '' }, { tag: 'Docs', url: 'docs.snowpay.io' }, { tag: ' ', url: ' ' }]
+  assert.deepEqual(projectFieldsSchema.parse({ ...base, websites: rows }).websites, [{ tag: 'Docs', url: 'https://docs.snowpay.io' }])
+  const issue = parse({ websites: [{ tag: 'Docs', url: '' }] }).error?.issues[0]
+  assert.equal(issue?.message, 'Other websites: Enter a full link, e.g. https://example.com')
+  assert.deepEqual(issue?.path, ['websites', 0, 'url'])
+})
+
+test('deployed addresses and socials: an empty row is dropped, a half-filled one names the field', () => {
+  const p = projectFieldsSchema.parse({ ...base, deployedAddresses: [{ tag: '', address: ' ' }, { tag: 'Token', address: '0xabc' }], socials: [{ tag: 'other', url: '' }, { tag: 'x', url: 'x.com/snowpay' }] })
+  assert.deepEqual(p.deployedAddresses.map((a) => a.address), ['0xabc'])
+  assert.deepEqual(p.socials.map((s) => s.url), ['https://x.com/snowpay'])
+  assert.equal(parse({ deployedAddresses: [{ tag: 'Token', address: '' }] }).error?.issues[0]?.message, 'Deployed addresses: every row needs an address')
+  assert.equal(parse({ socials: [{ tag: 'x', url: 'not a link' }] }).error?.issues[0]?.message, 'Socials: Enter a full link, e.g. https://example.com')
+})
+
+test('link and date errors name their field; only real video hosts are kept out of the demo links', () => {
+  const msg = (o: Partial<ProjectFieldsInput>) => parse(o).error?.issues[0]?.message
+  assert.equal(msg({ websiteUrl: 'not a link' }), 'Website: Enter a full link, e.g. https://example.com')
+  assert.equal(msg({ githubRepos: ['not a link'] }), 'Code repositories: Enter a full link, e.g. https://example.com')
+  assert.equal(msg({ demoLinks: ['not a link'] }), 'Demo and other links: Enter a full link, e.g. https://example.com')
+  assert.equal(msg({ videoUrl: 'https://example.com/v' }), 'Demo video: use a YouTube, Loom or Vimeo link')
+  assert.equal(msg({ launchDate: '2026-13-45' }), 'Launch date: Pick a valid date')
+  assert.equal(msg({ demoLinks: ['https://www.loom.com/share/1'] }), 'Demo and other links: put YouTube and Loom links in the demo video field')
+  assert.deepEqual(projectFieldsSchema.parse({ ...base, demoLinks: ['bloom.com/app', 'https://github.com/x/loom.com-clone'] }).demoLinks, ['https://bloom.com/app', 'https://github.com/x/loom.com-clone'])
+})
+
 test('launch date is an optional real calendar day', () => {
   assert.equal(projectFieldsSchema.parse(base).launchDate, null)
   assert.equal(projectFieldsSchema.parse({ ...base, launchDate: '' }).launchDate, null)

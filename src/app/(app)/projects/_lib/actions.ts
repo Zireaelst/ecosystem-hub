@@ -1,6 +1,5 @@
 'use server'
 
-import { logger } from '@/lib/logger'
 import crypto from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
@@ -194,6 +193,7 @@ export const inviteMember = action(
     const name = project.currentVersion?.name ?? 'a project'
     // After the response: errors are only logged, the owner doesn't wait on SMTP.
     after(() => sendMail({
+      kind: 'project-invite',
       to: email,
       subject: `${user.name} invited you to ${name} on the team1 Ecosystem Hub`,
       text: `${user.name} invited you to join the team of "${name}" on the team1 Ecosystem Hub.\n\nAccept the invite (sign in with ${email}):\n${siteUrl()}/projects/invite/${token}\n\nThe link expires in ${INVITE_DAYS} days.`,
@@ -207,7 +207,7 @@ export const inviteMember = action(
           <p style="${SMALL}">Or copy this link:<br/>${esc(`${siteUrl()}/projects/invite/${token}`)}</p>
         </td></tr>`,
       }),
-    }).catch((err) => logger.error({ err }, '[projects] invite mail failed')))
+    }).catch(() => {})) // logged by sendMail
     await recordAudit({ actorId: user.id, action: 'project.invite.create', entityType: 'Project', entityId: projectId, after: { email, role } })
     revalidatePath(`/projects/${project.slug}`)
     return null

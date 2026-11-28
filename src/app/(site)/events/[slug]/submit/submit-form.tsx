@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
+import { toast } from 'sonner'
 import { ProjectForm } from '@/app/(app)/projects/_components/project-form'
 import { submitToStage } from '@/app/(site)/events/_lib/hackathons/submission-actions'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -12,7 +13,7 @@ import { StatusPill } from '@/components/status-pill'
 import { AnswerFields, type AnswerField, type Answers } from '@/components/answer-fields'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
+import { Field } from '@/components/field'
 import { Textarea } from '@/components/ui/textarea'
 import { useActionToast } from '@/hooks/use-action-toast'
 import { PROJECT_MATURITY, type ProjectMaturity } from '@/lib/project-maturity'
@@ -29,7 +30,8 @@ function NewProjectDialog({ onCreated, primary, countries, defaultCountry }: { o
       <DialogTrigger asChild>
         <Button type="button" variant={primary ? 'default' : 'outline'} size={primary ? 'default' : 'sm'}><Plus aria-hidden /> New project</Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl">
+      {/* A long form: a stray tap outside or Escape must not close it and throw the input away. Cancel and the X still do. */}
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-5xl" onInteractOutside={(e) => e.preventDefault()} onEscapeKeyDown={(e) => e.preventDefault()}>
         <DialogHeader>
           <DialogTitle>New project</DialogTitle>
           <DialogDescription>Create it here - it’s selected for this submission when you save. Invite teammates from the project page.</DialogDescription>
@@ -57,6 +59,9 @@ export function SubmitForm(props: {
   projectId: string
   /** false = the project is fixed (advanced team, or one submission per person). */
   canCreate: boolean
+  /** teamIssues of the selected project: `blockers` = the server will refuse (team size), `warnings` = it won't (unregistered teammates). */
+  blockers: string[]
+  warnings: string[]
   tracks: { id: string; name: string }[]
   chooseTracks: boolean
   initialTrackIds: string[]
@@ -90,7 +95,11 @@ export function SubmitForm(props: {
     <form
       className="grid gap-10"
       onSubmit={(e) => {
+        // The "New project" dialog and its milestone dialogs are React children of this form: their submit
+        // events bubble up here through the portal and would submit the selected project too.
+        if (e.target !== e.currentTarget) return
         e.preventDefault()
+        if (props.chooseTracks && props.tracks.length > 0 && !trackIds.length) return void toast.error('Pick at least one track')
         run(async () => {
           const res = await submitToStage({ hackathonId: props.hackathonId, stageId: props.stageId, projectId, trackIds, answers, preexistingIdea, builtDuringEvent })
           if (res.ok) router.push(`/events/${res.data.slug}`)
@@ -131,6 +140,14 @@ export function SubmitForm(props: {
             <Link href={`/projects/${project.slug}/edit?next=${back}`} className="underline decoration-brand underline-offset-2">Complete it</Link>
           </p>
         )}
+        {/* Shown, never enforced here: the check ran when the page loaded and a teammate may have fixed it since - the server decides on submit. */}
+        {project && props.blockers.length + props.warnings.length > 0 && (
+          <div role="alert" className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+            {props.blockers.length > 0 && <p>This team can&apos;t submit yet:</p>}
+            <ul className="mt-1 list-disc space-y-1 pl-5">{[...props.blockers, ...props.warnings].map((b) => <li key={b}>{b}</li>)}</ul>
+            <p className="mt-2"><Link href={`/projects/${project.slug}`} className="underline decoration-brand underline-offset-2">Open the project team</Link></p>
+          </div>
+        )}
         {project && (
           <p className="mt-3 text-sm text-fg-muted">
             {props.submittedVersion && props.submittedVersion === project.versionNumber && project.sealed
@@ -145,7 +162,8 @@ export function SubmitForm(props: {
 
       {props.chooseTracks && props.tracks.length > 0 && (
         <fieldset>
-          <legend className="mb-3 text-lg">Tracks</legend>
+          <legend className="text-lg">Tracks<span className="text-brand"> *</span></legend>
+          <p className="mb-3 mt-1 text-sm text-fg-muted">Pick at least one.</p>
           <ChipToggle label="Tracks" options={props.tracks.map((t) => ({ value: t.id, label: t.name }))} value={trackIds} onChange={setTrackIds} />
         </fieldset>
       )}
@@ -157,11 +175,9 @@ export function SubmitForm(props: {
           <span>This project is based on a pre-existing idea or codebase</span>
         </label>
         {preexistingIdea && (
-          <div className="space-y-2">
-            <Label htmlFor="built">Explain what was built during the hackathon</Label>
-            <p className="text-xs text-fg-faint">Clearly separate pre-existing work from new contributions, and mention significant changes or optimisations.</p>
-            <Textarea id="built" rows={5} value={builtDuringEvent} onChange={(e) => setBuilt(e.target.value)} maxLength={5000} placeholder="New features, functionality or improvements developed during this event." />
-          </div>
+          <Field id="built" label="Explain what was built during the hackathon" required hint="Clearly separate pre-existing work from new contributions, and mention significant changes or optimisations.">
+            <Textarea id="built" required rows={5} value={builtDuringEvent} onChange={(e) => setBuilt(e.target.value)} maxLength={5000} placeholder="New features, functionality or improvements developed during this event." />
+          </Field>
         )}
       </fieldset>
 

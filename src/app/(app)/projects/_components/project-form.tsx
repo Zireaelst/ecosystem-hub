@@ -8,6 +8,8 @@ import { ChipToggle } from '@/components/chip-toggle'
 import { CountrySelect } from '@/components/country-select'
 import { Field } from '@/components/field'
 import { ImageUploadField } from '@/components/image-upload-field'
+import { reloadIfStale } from '@/components/layout/stale-deploy-reload'
+import { captureClientError } from '@/lib/monitoring-client'
 import { MarkdownField } from '@/components/markdown-field'
 import { SocialLinksInput, TaggedLinksInput, TagInput, ValueListInput } from '@/components/list-inputs'
 import { SectionCard } from '@/components/section-card'
@@ -87,13 +89,20 @@ export function ProjectForm({ projectId, slug, initial, next, onSaved, onCancel,
 
   const submit = () =>
     start(async () => {
-      const res = projectId ? await saveProject({ projectId, fields: f }) : await createProject({ fields: f, milestones: milestones.map(({ id: _id, ...m }) => ({ ...m, description: m.description ?? '' })) })
-      if (!res.ok) return void toast.error(res.error)
-      if ('changed' in res.data && !res.data.changed) toast.info('No changes')
-      else toast.success(projectId ? 'Saved' : 'Project created')
-      if (onSaved) return void onSaved({ id: 'id' in res.data ? res.data.id : projectId!, slug: res.data.slug })
-      router.push(next ?? `/projects/${res.data.slug}`)
-      router.refresh()
+      try {
+        const res = projectId ? await saveProject({ projectId, fields: f }) : await createProject({ fields: f, milestones: milestones.map(({ id: _id, ...m }) => ({ ...m, description: m.description ?? '' })) })
+        if (!res.ok) return void toast.error(res.error)
+        if ('changed' in res.data && !res.data.changed) toast.info('No changes')
+        else toast.success(projectId ? 'Saved' : 'Project created')
+        if (onSaved) return void onSaved({ id: 'id' in res.data ? res.data.id : projectId!, slug: res.data.slug })
+        router.push(next ?? `/projects/${res.data.slug}`)
+        router.refresh()
+      } catch (err) {
+        // A dropped connection must not reach the error boundary: it replaces the page and the form is gone.
+        if (reloadIfStale(err)) return
+        toast.error('Couldn’t reach the server - check your connection and try again.')
+        captureClientError(err as Error) // the form survives now, but we still want to see how often this happens
+      }
     })
 
   return (
@@ -115,7 +124,8 @@ export function ProjectForm({ projectId, slug, initial, next, onSaved, onCancel,
           </section>
         )}
       </aside>
-      <form className="grid min-w-0 gap-6" onSubmit={(e) => { e.preventDefault(); submit() }}>
+      {/* Enter in a text input would save the whole form (implicit submission), half-filled, from one stray key. */}
+      <form className="grid min-w-0 gap-6" onSubmit={(e) => { e.preventDefault(); submit() }} onKeyDown={(e) => { if (e.key === 'Enter' && e.target instanceof HTMLInputElement && !e.nativeEvent.isComposing) e.preventDefault() }}>
         <SectionCard title="Basics">
           <div className="grid gap-6">
             <div className="flex flex-wrap gap-6">

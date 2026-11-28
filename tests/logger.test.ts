@@ -1,6 +1,9 @@
 import { test, vi } from 'vitest'
 import assert from 'node:assert/strict'
 
+const mon = vi.hoisted(() => ({ captureError: vi.fn(), captureLog: vi.fn() }))
+vi.mock('@/lib/monitoring', () => mon)
+
 import { createLogger } from '@/lib/logger'
 
 function capture() {
@@ -74,4 +77,23 @@ test('redacts two levels deep and masks emails in the message', () => {
   assert.equal(out.data.user.email, '[redacted]')
   assert.equal(out.data.user.name, 'n')
   assert.equal(out.msg, 'sent to [email] ([email])')
+})
+
+test('error and fatal lines also go to GlitchTip; warn stays in the log, and a line with a ref is not sent twice', () => {
+  mon.captureError.mockClear()
+  mon.captureLog.mockClear()
+  const log = createLogger(capture().stream)
+  const err = new Error('smtp down')
+  log.warn({ err }, 'expected')
+  log.info('fine')
+  assert.equal(mon.captureError.mock.calls.length + mon.captureLog.mock.calls.length, 0)
+  log.error({ err }, '[mail] failed for a@x.io')
+  assert.equal(mon.captureError.mock.calls[0]![0], err)
+  assert.ok(!JSON.stringify(mon.captureError.mock.calls[0]![1]).includes('a@x.io'))
+  log.fatal({ err }, 'fatal')
+  assert.equal(mon.captureError.mock.calls.length, 2)
+  log.error({ err, ref: 'abcdef12' }, 'already captured')
+  assert.equal(mon.captureError.mock.calls.length, 2)
+  log.error({ status: 502 }, 'webhook failed')
+  assert.deepEqual(mon.captureLog.mock.calls[0], ['webhook failed'])
 })

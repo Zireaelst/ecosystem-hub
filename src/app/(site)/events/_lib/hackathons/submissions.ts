@@ -12,6 +12,8 @@ type SubmitCtx = {
   /** Current project member user ids. */
   team: string[]
   activeParticipants: ReadonlySet<string>
+  /** Team members whose registration an organiser rejected (final). */
+  rejectedParticipants: ReadonlySet<string>
   teamSizeMin: number
   teamSizeMax: number | null
   submitterId: string
@@ -23,12 +25,45 @@ export function canSubmitToStage(c: SubmitCtx): Check {
   if (state === 'upcoming') return { ok: false, reason: 'This stage is not open yet' }
   if (state !== 'open') return { ok: false, reason: 'Submissions for this stage are closed' }
   if (!c.team.includes(c.submitterId)) return { ok: false, reason: "Only the project's writers and owner can submit it" }
-  if (c.submissionStatus === 'withdrawn') return { ok: false, reason: 'This submission was withdrawn' }
+  // A withdrawn submission may come back while the stage is open (submitting reactivates it); a disqualification is the organisers' call and stays.
   if (c.submissionStatus === 'disqualified') return { ok: false, reason: 'This submission was disqualified' }
   if (!c.isFirstStage && c.stage.advancedOnly && !c.advancedFromPrevious) return { ok: false, reason: 'Only teams advanced from the previous stage can submit here' }
   if (c.team.length < c.teamSizeMin) return { ok: false, reason: `Teams need at least ${c.teamSizeMin} members - invite teammates on the project` }
   if (c.teamSizeMax != null && c.team.length > c.teamSizeMax) return { ok: false, reason: `Teams can have at most ${c.teamSizeMax} members` }
-  const missing = c.team.filter((u) => !c.activeParticipants.has(u))
-  if (missing.length) return { ok: false, reason: `Every team member must have joined the hackathon (${missing.length} haven’t yet)` }
+  // Only the submitter has to be registered. Teammates who aren't are a warning (teamIssues) and flagged for the
+  // organisers (unregisteredMembers) - a team must not miss the deadline because one member didn't register.
+  if (!c.activeParticipants.has(c.submitterId)) return { ok: false, reason: 'Register for the hackathon before you submit' }
+  // A rejection is final: a rejected person can't take part through a teammate's project.
+  if (c.team.some((u) => c.rejectedParticipants.has(u))) return { ok: false, reason: 'A team member’s registration wasn’t approved - remove them from the project team to submit' }
   return { ok: true }
+}
+
+const names = (list: string[]) => new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(list)
+
+type Team = { team: { userId: string; name: string }[]; /** user id -> participant status in this hackathon */ registrations: ReadonlyMap<string, string> }
+
+/**
+ * What the submit page tells a team before it fills in the form, with names. `blockers` are the team rules of
+ * canSubmitToStage (size, rejected members); `warnings` don't stop a submission (teammates not registered or pending).
+ */
+export function teamIssues(c: Team & { teamSizeMin: number; teamSizeMax: number | null }): { blockers: string[]; warnings: string[] } {
+  const blockers: string[] = []
+  if (c.team.length < c.teamSizeMin) blockers.push(`Teams need at least ${c.teamSizeMin} members, this one has ${c.team.length} - invite teammates on the project.`)
+  if (c.teamSizeMax != null && c.team.length > c.teamSizeMax) blockers.push(`Teams can have at most ${c.teamSizeMax} members, this one has ${c.team.length}.`)
+  const status = (m: { userId: string }) => c.registrations.get(m.userId) ?? ''
+  const rejected = c.team.filter((m) => status(m) === 'rejected').map((m) => m.name)
+  if (rejected.length) blockers.push(`The registration of ${names(rejected)} wasn’t approved - remove them from the project team to submit.`)
+  const warnings: string[] = []
+  const pending = c.team.filter((m) => status(m) === 'pending').map((m) => m.name)
+  const missing = c.team.filter((m) => !['active', 'pending', 'rejected'].includes(status(m))).map((m) => m.name)
+  if (missing.length) warnings.push(`${names(missing)} ${missing.length === 1 ? 'isn’t' : 'aren’t'} registered for this hackathon. You can submit, but the organisers see it - ask them to register on the event page.`)
+  if (pending.length) warnings.push(`The registration of ${names(pending)} is still waiting for the organisers’ approval.`)
+  return { blockers, warnings }
+}
+
+const UNREGISTERED: Record<string, string> = { pending: 'approval pending', rejected: 'rejected', withdrawn: 'withdrew' }
+
+/** For organisers: team members without an active registration, e.g. ["Bo (not registered)", "Cy (approval pending)"]. */
+export function unregisteredMembers(c: Team): string[] {
+  return c.team.filter((m) => c.registrations.get(m.userId) !== 'active').map((m) => `${m.name} (${UNREGISTERED[c.registrations.get(m.userId) ?? ''] ?? 'not registered'})`)
 }

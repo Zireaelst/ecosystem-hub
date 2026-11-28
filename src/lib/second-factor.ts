@@ -5,6 +5,13 @@
 // (`Session.secondFactorAt`). A user who set up a factor must prove it once per session;
 // until then the session is "pending": getCurrentUser() treats it as signed out and
 // src/lib/auth.ts refuses every Better Auth route except the ones below.
+//
+// - Passkey sign-in proves the factor at session creation. Passkeys must do user verification
+//   (`userVerification: 'required'` in src/lib/auth.ts), so a PIN-less security key never counts.
+// - Wrong codes on a session lock after 10 (`TwoFactor.lockedUntil`).
+// - Super admin powers need a proven factor; without one `superAdminNeedsSecondFactor` sends admin pages to
+//   /profile/security?for=admin. Under `pnpm dev` (NODE_ENV=development) super admins work without one - never in a build.
+// - Recovery: super admins reset a user's factors at /admin/access/users/[id] (also signs them out everywhere).
 
 /** Better Auth routes a pending session may still call. Everything else is refused (fail closed). */
 const PENDING_ALLOWED_PATHS = new Set([

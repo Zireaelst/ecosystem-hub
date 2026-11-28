@@ -52,7 +52,10 @@ export function planSeal(current: VersionState): 'seal-draft' | 'reuse-sealed' {
 // ponytail: the generated note marks submission seals - no column needed. Ceiling: a manual note typed as "Submitted to …" reads as one too.
 const SUBMITTED_PREFIX = 'Submitted to '
 export const submissionNote = (target: string) => `${SUBMITTED_PREFIX}${target}`
-/** A version sealed by a submission that no stage entry points at any more was re-submitted with a later version. */
+/**
+ * A version sealed by a submission that no stage entry points at any more was re-submitted with a later version.
+ * A version sealed by a tooling submission (`SEAL_NOTE`) and later reused by a hackathon is never "replaced" - harmless, don't "fix" it.
+ */
 export const wasReplaced = (v: { sealedAt: Date | null; note: string | null; entries: number }) => !!v.sealedAt && v.entries === 0 && !!v.note?.startsWith(SUBMITTED_PREFIX)
 
 /**

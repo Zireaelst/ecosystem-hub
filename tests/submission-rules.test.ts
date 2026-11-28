@@ -1,6 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { canSubmitToStage } from '@/app/(site)/events/_lib/hackathons/submissions'
+import { canSubmitToStage, teamIssues, unregisteredMembers } from '@/app/(site)/events/_lib/hackathons/submissions'
 
 const now = new Date('2026-11-05T00:00Z')
 const stage = { id: 's2', order: 1, opensAt: new Date('2026-11-01T00:00Z'), closesAt: new Date('2026-11-10T00:00Z'), judgingClosedAt: null, advancedOnly: true }
@@ -11,6 +11,7 @@ const ok = {
   submissionStatus: 'active' as string | null,
   team: ['u1', 'u2'],
   activeParticipants: new Set(['u1', 'u2', 'u3']),
+  rejectedParticipants: new Set<string>(),
   teamSizeMin: 1,
   teamSizeMax: 3 as number | null,
   submitterId: 'u1',
@@ -43,18 +44,40 @@ test('a later stage open to all takes teams that were not advanced (or never sub
   assert.equal(reason({ stage: { ...stage, advancedOnly: false }, advancedFromPrevious: false, submissionStatus: null }), 'ok')
 })
 
-test('withdrawn or disqualified submissions are out', () => {
-  assert.match(reason({ submissionStatus: 'withdrawn' }), /withdrawn/)
+test('a withdrawn submission may be submitted again, a disqualified one is out', () => {
+  assert.equal(reason({ submissionStatus: 'withdrawn' }), 'ok')
   assert.match(reason({ submissionStatus: 'disqualified' }), /disqualified/)
 })
 
-test('team size limits and every member must have joined', () => {
+test('team size limits are enforced; only the submitter has to be registered', () => {
   assert.match(reason({ team: ['u1', 'u2', 'u3', 'u4'], activeParticipants: new Set(['u1', 'u2', 'u3', 'u4']) }), /at most 3/)
   assert.equal(reason({ teamSizeMax: null, team: ['u1', 'u2', 'u3', 'u4'], activeParticipants: new Set(['u1', 'u2', 'u3', 'u4']) }), 'ok')
   assert.match(reason({ teamSizeMin: 3 }), /at least 3/)
-  assert.match(reason({ team: ['u1', 'u9'] }), /joined the hackathon/)
+  assert.equal(reason({ team: ['u1', 'u9'] }), 'ok') // an unregistered teammate is a warning, not a blocker
+  assert.match(reason({ activeParticipants: new Set(['u2']) }), /Register for the hackathon/)
+  assert.match(reason({ team: ['u1', 'u9'], rejectedParticipants: new Set(['u9']) }), /wasn’t approved/) // a rejection is final
 })
 
 test('the submitter must be on the team', () => {
   assert.match(reason({ submitterId: 'u3' }), /writers and owner/)
+})
+
+test('teamIssues: team size and rejected members block, unregistered or pending teammates only warn - all with names', () => {
+  const team = [{ userId: 'u1', name: 'Ada' }, { userId: 'u2', name: 'Bo' }, { userId: 'u3', name: 'Cy' }, { userId: 'u4', name: 'Di' }]
+  const all = new Map(team.map((m) => [m.userId, 'active']))
+  assert.deepEqual(teamIssues({ team, registrations: all, teamSizeMin: 1, teamSizeMax: 4 }), { blockers: [], warnings: [] })
+  const mixed = teamIssues({ team, registrations: new Map([['u1', 'active'], ['u2', 'pending'], ['u3', 'withdrawn'], ['u4', 'rejected']]), teamSizeMin: 1, teamSizeMax: null })
+  assert.deepEqual(mixed.blockers, ['The registration of Di wasn’t approved - remove them from the project team to submit.'])
+  assert.equal(mixed.warnings.length, 2)
+  assert.match(mixed.warnings[0]!, /^Cy isn’t registered for this hackathon\. You can submit/)
+  assert.equal(mixed.warnings[1], 'The registration of Bo is still waiting for the organisers’ approval.')
+  team.pop() // back to Ada, Bo, Cy for the cases below
+  assert.match(teamIssues({ team, registrations: new Map([['u1', 'active']]), teamSizeMin: 1, teamSizeMax: null }).warnings[0]!, /^Bo and Cy aren’t registered/)
+  assert.match(teamIssues({ team, registrations: all, teamSizeMin: 4, teamSizeMax: null }).blockers[0]!, /at least 4 members, this one has 3/)
+  assert.match(teamIssues({ team, registrations: all, teamSizeMin: 1, teamSizeMax: 2 }).blockers[0]!, /at most 2 members, this one has 3/)
+})
+
+test('unregisteredMembers labels everyone without an active registration, for organisers', () => {
+  const team = [{ userId: 'u1', name: 'Ada' }, { userId: 'u2', name: 'Bo' }, { userId: 'u3', name: 'Cy' }, { userId: 'u4', name: 'Di' }]
+  assert.deepEqual(unregisteredMembers({ team, registrations: new Map([['u1', 'active'], ['u3', 'pending'], ['u4', 'rejected']]) }), ['Bo (not registered)', 'Cy (approval pending)', 'Di (rejected)'])
 })

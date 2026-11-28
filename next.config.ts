@@ -42,6 +42,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/(.*)', headers: securityHeaders }]
   },
+  // GlitchTip browser tunnel: same-origin path outside /api/ (so the proxy's tunnel cap applies) to our own
+  // route handler. Not withSentryConfig's `tunnelRoute`: off Vercel the SDK then answers /monitoring itself,
+  // ahead of the app, and forwards cf-connecting-ip, which Cloudflare in front of GlitchTip rejects (Error 1000).
+  async rewrites() {
+    return [{ source: '/monitoring', destination: '/sentry-tunnel' }]
+  },
 }
 
 // GlitchTip (Sentry SDK). Without SENTRY_AUTH_TOKEN nothing is uploaded and no release is created:
@@ -59,8 +65,6 @@ export default withSentryConfig(nextConfig, {
   release: { name: env('RAILWAY_GIT_COMMIT_SHA'), create: upload, finalize: upload },
   // Browser source maps are uploaded, then deleted, never served publicly.
   sourcemaps: upload ? { deleteSourcemapsAfterUpload: true } : { disable: true },
-  // Same-origin route for browser events, outside /api/ so the proxy's tunnel cap applies.
-  tunnelRoute: '/monitoring',
   // Errors only: no build-time tracing instrumentation (server errors arrive via onRequestError).
   buildTimeInstrumentation: false,
   suppressOnRouterTransitionStartWarning: true,

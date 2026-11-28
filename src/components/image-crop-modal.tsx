@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react'
 import Cropper, { type Area } from 'react-easy-crop'
 import { toast } from 'sonner'
 import 'react-easy-crop/react-easy-crop.css'
+import { isStaleDeployError } from '@/components/layout/stale-deploy-reload'
+import { captureClientError } from '@/lib/monitoring-client'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
@@ -97,7 +99,9 @@ function CropArea({ src, aspect, shape, maxDimension, maxBytes, onClose, onCropp
             } catch (err) {
               // Thrown (not returned) errors: unreadable file, network, stale deploy.
               console.error('[image-crop] failed', err)
-              toast.error(err instanceof Error && err.message.startsWith('Could not') ? err.message : 'Upload failed - reload the page and try again')
+              if (!(err instanceof Error && err.message.startsWith('Could not'))) captureClientError(err as Error)
+              // Only a stale deploy needs a reload (it loses the form around this dialog); a dropped connection just needs another try.
+              toast.error(err instanceof Error && err.message.startsWith('Could not') ? err.message : isStaleDeployError(err) ? 'Upload failed - reload the page and try again' : 'Upload failed - check your connection and press “Use image” again')
             } finally {
               setBusy(false)
             }

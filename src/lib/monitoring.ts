@@ -38,6 +38,14 @@ export function captureError(err: unknown, ctx?: Ctx): string | undefined {
   }
 }
 
+/** An error-level log line that carries no exception. One GlitchTip issue per message. */
+export function captureLog(message: string): void {
+  try {
+    if (!Sentry.getClient()) return
+    Sentry.captureMessage(message, { level: 'error', fingerprint: [message] })
+  } catch {}
+}
+
 /** One GlitchTip issue per security event type (fingerprint), tagged `security`. */
 /** The client IP goes into GlitchTip's standard user.ip_address (security events only), so a source can be found and blocked. */
 export function captureSecurity(type: string, level: 'warning' | 'error', ctx: Ctx & { ip?: string; extra?: Record<string, unknown> }): void {

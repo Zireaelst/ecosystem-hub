@@ -1,4 +1,3 @@
-import { logger } from '@/lib/logger'
 import 'server-only'
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { recordAudit } from '@/lib/audit'
@@ -122,6 +121,7 @@ async function afterEmailChange(userId: string, oldEmail: string | undefined, ne
   await recordAudit({ actorId: userId, action: 'user.email.change', entityType: 'User', entityId: userId, before: { email: oldEmail }, after: { email: newEmail } })
   if (oldEmail) {
     await sendMail({
+      kind: 'email-changed',
       to: oldEmail,
       subject: 'Your team1 Ecosystem Hub email was changed',
       text: `The email of your team1 Ecosystem Hub account was changed to ${newEmail}.\n\nIf this wasn't you, reply to this email right away.`,
@@ -132,7 +132,7 @@ async function afterEmailChange(userId: string, oldEmail: string | undefined, ne
           <p style="${PARA}">If this wasn&rsquo;t you, reply to this email right away.</p>
         </td></tr>`,
       }),
-    }).catch((err) => logger.error({ err }, '[auth] email-change notice failed'))
+    }).catch(() => {}) // logged by sendMail
   }
   await refreshPortalProfile(userId)
 }

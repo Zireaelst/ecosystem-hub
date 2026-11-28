@@ -1,6 +1,5 @@
 'use server'
 
-import { logger } from '@/lib/logger'
 import crypto from 'node:crypto'
 import { revalidatePath } from 'next/cache'
 import { after } from 'next/server'
@@ -438,11 +437,12 @@ export const reviewRegistration = action(
       // ponytail: up to 100 mails after the response, through the mailer's connection pool - a pg-boss job if delivery must survive a deploy
       after(() => Promise.allSettled(ps.map((p) =>
         sendMail({
+          kind: 'registration-approved',
           to: p.user.email,
           subject: `You're in - ${h.event.name}`,
           text: `Your registration for "${h.event.name}" was approved.\n\n${url}`,
           html: brandedShell({ preheader: `Your registration for ${h.event.name} was approved`, body: `<tr><td class="m-px" style="${CELL}"><p style="${PARA}">Your registration for <strong>${esc(h.event.name)}</strong> was approved. Teams form around projects - create one or get invited to one, then submit.</p>${button(url, 'Go to the hackathon')}</td></tr>` }),
-        }).catch((err) => logger.error({ err }, '[hackathons] mail failed')),
+        }).catch(() => {}), // logged by sendMail
       )))
     }
     revalidate(h)
@@ -459,6 +459,7 @@ function sendRoleInvite(to: string, role: 'organiser' | 'judge', h: { id: string
   const url = role === 'judge' ? `${siteUrl()}/judge` : `${siteUrl()}/manage/hackathons/${h.id}`
   const what = role === 'judge' ? 'judge' : 'help organise'
   after(() => sendMail({
+    kind: `${role}-invite`,
     to,
     subject: `${inviter} invited you to ${what} ${h.event.name}`,
     text: `${inviter} invited you to ${what} "${h.event.name}" on the team1 Ecosystem Hub.\n\nSign in with ${to} to get started:\n${url}`,
@@ -470,7 +471,7 @@ function sendRoleInvite(to: string, role: 'organiser' | 'judge', h: { id: string
         ${button(url, role === 'judge' ? 'Open judging' : 'Open the hackathon')}
       </td></tr>`,
     }),
-  }).catch((err) => logger.error({ err }, '[hackathons] invite mail failed')))
+  }).catch(() => {})) // logged by sendMail
 }
 
 export const inviteOrganizer = action({ schema: z.object({ hackathonId: id, email }), permission: 'user' }, async ({ hackathonId, email }, user) => {

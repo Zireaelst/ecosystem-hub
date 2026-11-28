@@ -53,7 +53,7 @@ function buildCsp(nonce: string): string {
   ].join('; ')
 }
 
-// GlitchTip browser tunnel (next.config.ts tunnelRoute + src/app/sentry-tunnel). A per-IP cap (in memory only,
+// GlitchTip browser tunnel (next.config.ts rewrite + src/app/sentry-tunnel). A per-IP cap (in memory only,
 // never logged) in front of the global one, so a single client can't use up the global cap for everyone.
 const TUNNEL_PATHS = ['/monitoring', '/sentry-tunnel']
 

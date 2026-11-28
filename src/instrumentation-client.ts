@@ -10,7 +10,7 @@ if (dsn) {
     .then((Sentry) =>
       Sentry.init({
         dsn,
-        // Explicit, not left to build-time injection: must match next.config.ts tunnelRoute and src/proxy.ts.
+        // Must match the rewrite in next.config.ts and TUNNEL_PATHS in src/proxy.ts.
         tunnel: '/monitoring',
         tracePropagationTargets: [],
         dataCollection: DATA_COLLECTION,

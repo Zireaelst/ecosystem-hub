@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { getManagedHackathon, listSubmissions } from '@/app/(site)/events/_lib/hackathons/queries'
+import { getManagedHackathon, getRegistrations, listSubmissions } from '@/app/(site)/events/_lib/hackathons/queries'
+import { unregisteredMembers } from '@/app/(site)/events/_lib/hackathons/submissions'
+import { canEditProject } from '@/app/(app)/projects/_lib/rules'
 import { DataTable, type DataTableRow } from '@/components/data-table'
 import { Pager } from '@/components/layout/pager'
 import { SearchForm } from '@/components/layout/search-form'
@@ -26,6 +28,8 @@ export default async function SubmissionsPage({ params, searchParams }: {
   const q = textParam(sp.q)
   const page = pageParam(sp.page)
   const subs = await listSubmissions(h.id, q)
+  // A team may submit with members who aren't registered (or not approved) - flag them here.
+  const registrations = await getRegistrations(h.id, subs.flatMap((s) => s.project.members.map((m) => m.userId)))
   const trackName = (id: string) => h.tracks.find((t) => t.id === id)?.name
   const columns = [
     { key: 'project', label: 'Project', sortable: true, hideable: false },
@@ -39,6 +43,7 @@ export default async function SubmissionsPage({ params, searchParams }: {
   const sort = sortParams(sp, ['createdAt', ...columns.filter((c) => c.sortable).map((c) => c.key)], { key: 'createdAt', dir: 'asc' })
   const rows: DataTableRow[] = subs.map((s) => {
     const team = s.project.members.map((m) => m.user.name).join(', ')
+    const unregistered = unregisteredMembers({ team: s.project.members.filter((m) => canEditProject(m.role)).map((m) => ({ userId: m.userId, name: m.user.name })), registrations })
     // Stage of the version the team submitted last (what judges see), not the live draft.
     const maturity = PROJECT_MATURITY[s.entries.at(-1)?.projectVersion.maturity as ProjectMaturity]?.label
     const entries = h.stages.map((st) => [st.id, s.entries.find((x) => x.stageId === st.id)] as const)
@@ -53,7 +58,7 @@ export default async function SubmissionsPage({ params, searchParams }: {
             <div className="text-xs text-fg-muted">{s.trackIds.map(trackName).filter(Boolean).join(', ')}</div>
           </>
         ),
-        team,
+        team: unregistered.length ? <>{team}<div className="mt-1"><StatusPill tone="warning">Not registered: {unregistered.join(', ')}</StatusPill></div></> : team,
         maturity: maturity ?? <span className="text-fg-faint">-</span>,
         ...Object.fromEntries(entries.map(([id, e]) => [`stage-${id}`, e ? <>v{e.projectVersion.number}{e.advancedAt && <StatusPill tone="success" className="ml-2">Advanced</StatusPill>}</> : <span className="text-fg-faint">-</span>])),
         status: <StatusPill tone={s.status === 'active' ? 'success' : s.status === 'disqualified' ? 'danger' : 'neutral'}>{s.status}</StatusPill>,
