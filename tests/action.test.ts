@@ -18,10 +18,13 @@ const member = { id: 'u1', name: 'A', email: 'a@x.io', image: null, isSuperAdmin
 const viewer = { ...member, permissions: new Set(['users.view']) }
 const superAdmin = { ...member, isSuperAdmin: true }
 
+const calls: Record<string, unknown>[] = []
 beforeEach(() => {
   current.user = null
   sec.securityEvent.mockReset()
   mon.captureError.mockClear()
+  calls.length = 0
+  vi.spyOn(logger, 'info').mockImplementation(((fields: Record<string, unknown>) => void calls.push(fields)) as typeof logger.info)
 })
 
 const schema = z.object({ n: z.number().int() })
@@ -131,4 +134,27 @@ test('invalid input records action.invalid_input with the field and zod code, ne
   assert.equal(type, 'action.invalid_input')
   assert.deepEqual(ctx, { userId: viewer.id, ip: '203.0.113.1', detail: { field: 'n', issue: 'invalid_type' } })
   assert.ok(!JSON.stringify(ctx).includes('jane@x.io'))
+})
+
+test('every call logs one line with its outcome; a rejection carries what the user was told, emails masked', async () => {
+  const noop = action({ schema, permission: 'users.view' }, async () => 1)
+  await noop({ n: 1 })
+  current.user = member
+  await noop({ n: 1 })
+  current.user = viewer
+  await noop({ n: 1.5 })
+  await noop({ n: 1 })
+  await action({ schema, permission: 'users.view' }, async () => { throw new ActionError('This invite is for a@x.io') })({ n: 1 })
+  await action({ schema, permission: 'users.view' }, async () => { throw new ForbiddenError('Not yours') })({ n: 1 })
+  const spy = vi.spyOn(logger, 'error').mockImplementation(() => {})
+  await action({ schema, permission: 'users.view' }, async () => { throw new Error('db exploded') })({ n: 1 })
+  assert.deepEqual(spy.mock.calls[0]?.[0], { err: new Error('db exploded'), ref: 'abcdef12' })
+  spy.mockRestore()
+  assert.deepEqual(calls.map((c) => c.outcome), ['unauthenticated', 'forbidden', 'invalid', 'ok', 'rejected', 'forbidden', 'error'])
+  assert.ok(calls.every((c) => c.event === 'action.call' && typeof c.ms === 'number'))
+  assert.equal(calls[3]!.userId, 'u1')
+  assert.equal(calls[2]!.field, 'n')
+  assert.ok(!String(calls[4]!.reason).includes('a@x.io'))
+  assert.equal(calls[5]!.reason, 'Not yours')
+  assert.equal(calls[6]!.ref, 'abcdef12')
 })

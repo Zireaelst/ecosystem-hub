@@ -46,8 +46,7 @@ async function main() {
 
   const boss = new PgBoss(connectionString)
   boss.on('error', (err) => {
-    logger.error({ err }, '[pg-boss]')
-    captureError(err, { tags: { source: 'pg-boss' } })
+    logger.error({ err, ref: captureError(err, { tags: { source: 'pg-boss' } }) }, '[pg-boss]')
   })
   await boss.start()
 
@@ -88,8 +87,7 @@ async function main() {
 }
 
 main().catch(async (err) => {
-  logger.fatal({ err }, '[worker] fatal')
-  captureError(err, { tags: { source: 'worker-fatal' } })
+  logger.fatal({ err, ref: captureError(err, { tags: { source: 'worker-fatal' } }) }, '[worker] fatal')
   // Without this the worker dies silently and all scheduled jobs just stop.
   // Awaited (max 5s): process.exit would kill an un-awaited request.
   await Promise.all([

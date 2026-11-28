@@ -48,8 +48,7 @@ export async function executeJob(job: Job, data?: Record<string, unknown>): Prom
     if (failed > 0) void sendSystemAlert({ title: `Job partial: ${job.name}`, message: `${failed} item(s) failed. See the run in /admin/jobs`, priority: 3 })
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err)
-    logger.error({ err, job: job.name }, `[job] ${job.name} failed`)
-    captureError(err, { tags: { job: job.name } })
+    logger.error({ err, job: job.name, ref: captureError(err, { tags: { job: job.name } }) }, `[job] ${job.name} failed`)
     await prisma.jobRun.update({ where: { id: run.id }, data: { status: 'failed', finishedAt: new Date(), summary: { error } } })
     void sendSystemAlert({ title: `Job failed: ${job.name}`, message: safeErrorMessage(err), priority: 4 })
   }
