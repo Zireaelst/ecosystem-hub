@@ -8,12 +8,17 @@ import { MILESTONE_STATUS, PROJECT_CATEGORIES, type MilestoneStatus } from './ru
 // Zod schemas for project fields and milestones. Kept apart from rules.ts so the
 // client components that import its constants don't ship zod to the browser.
 
-const httpUrl = z
-  .string()
-  .trim()
-  .max(500, 'Link: max 500 characters')
-  .transform((u) => (u && !/^[a-z]+:\/\//i.test(u) ? `https://${u}` : u)) // builders-hub normalizeUrl
-  .pipe(z.string().url('Enter a full link, e.g. https://example.com').refine((u) => /^https?:\/\/[^/]*\./i.test(u) || /^https?:\/\/localhost/i.test(u), 'Enter a full link, e.g. https://example.com'))
+/** `prefix` names the field in the error: the form has many link fields and one toast. */
+const httpUrlFor = (prefix = '') => {
+  const message = `${prefix}Enter a full link, e.g. https://example.com`
+  return z
+    .string()
+    .trim()
+    .max(500, 'Link: max 500 characters')
+    .transform((u) => (u && !/^[a-z]+:\/\//i.test(u) ? `https://${u}` : u)) // builders-hub normalizeUrl
+    .pipe(z.string().url(message).refine((u) => /^https?:\/\/[^/]*\./i.test(u) || /^https?:\/\/localhost/i.test(u), message))
+}
+const httpUrl = httpUrlFor()
 
 const optionalUrl = z
   .union([z.literal(''), z.null(), z.undefined(), httpUrl])
@@ -25,7 +30,11 @@ const linkList = (max: number, label: string) =>
     .max(max, `At most ${max} ${label}`)
     .refine((a) => new Set(a.map((x) => x.toLowerCase())).size === a.length, `Duplicate ${label} aren't allowed`)
 
-const tagged = z.array(z.object({ tag: z.string().trim().max(40, 'Tag: max 40 characters'), url: httpUrl })).max(10, 'At most 10 links')
+// Forgiving on save, like linkListSchema: a row added with "Add" and left empty is dropped, not an error.
+const tagged = z
+  .array(z.object({ tag: z.string().trim().max(40, 'Tag: max 40 characters'), url: z.string().trim() }))
+  .transform((rows) => rows.filter((r) => r.tag || r.url))
+  .pipe(z.array(z.object({ tag: z.string(), url: httpUrlFor('Other websites: ') })).max(10, 'At most 10 links'))
 
 // Socials: the tag is a stable platform key - the user's pick if it's a known key, otherwise detected from the URL (or 'other').
 const socials = z

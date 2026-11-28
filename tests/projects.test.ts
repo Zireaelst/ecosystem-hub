@@ -98,6 +98,14 @@ test('socials: a known platform key the user picked is kept; otherwise the platf
   ])
 })
 
+test('other websites: an empty row is dropped, a tag without a link names the field', () => {
+  const rows = [{ tag: '', url: '' }, { tag: 'Docs', url: 'docs.snowpay.io' }, { tag: ' ', url: ' ' }]
+  assert.deepEqual(projectFieldsSchema.parse({ ...base, websites: rows }).websites, [{ tag: 'Docs', url: 'https://docs.snowpay.io' }])
+  const issue = parse({ websites: [{ tag: 'Docs', url: '' }] }).error?.issues[0]
+  assert.equal(issue?.message, 'Other websites: Enter a full link, e.g. https://example.com')
+  assert.deepEqual(issue?.path, ['websites', 0, 'url'])
+})
+
 test('launch date is an optional real calendar day', () => {
   assert.equal(projectFieldsSchema.parse(base).launchDate, null)
   assert.equal(projectFieldsSchema.parse({ ...base, launchDate: '' }).launchDate, null)
