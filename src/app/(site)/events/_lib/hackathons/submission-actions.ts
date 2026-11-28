@@ -68,7 +68,7 @@ export const submitToStage = action(
     if (!parsed.success) throw new ActionError(parsed.error.issues[0]?.message ?? 'Check your answers')
 
     const teamSnapshot = teamMembers.map((m) => ({ userId: m.userId, name: m.user.name }))
-    const entry = await prisma.$transaction(async (tx) => {
+    const { entry, reactivated } = await prisma.$transaction(async (tx) => {
       // Unless multiple submissions are allowed, serialise per hackathon so "one active submission per person" holds under concurrency.
       if (!h.allowMultipleSubmissions) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${hackathonId}))`
@@ -86,23 +86,26 @@ export const submitToStage = action(
         create: { hackathonId, projectId, trackIds, createdById: user.id },
         update: idx === 0 || !submission?.trackIds.length ? { trackIds } : {}, // tracks are chosen in the first stage, a team's first submission, or when it has none yet (tracks added later)
       })
+      // Submitting a withdrawn submission again makes it active again. Only from 'withdrawn': a disqualification stays.
+      const reactivated = (await tx.submission.updateMany({ where: { id: sub.id, status: 'withdrawn' }, data: { status: 'active' } })).count > 0
       const before = await tx.stageEntry.findUnique({ where: { submissionId_stageId: { submissionId: sub.id, stageId } }, select: { projectVersionId: true } })
       const saved = await tx.stageEntry.upsert({
         where: { submissionId_stageId: { submissionId: sub.id, stageId } },
         create: { submissionId: sub.id, stageId, projectVersionId: current.id, answers: parsed.data as object, teamSnapshot, preexistingIdea, builtDuringEvent },
         update: { projectVersionId: current.id, answers: parsed.data as object, teamSnapshot, preexistingIdea, builtDuringEvent, submittedAt: new Date() },
       })
-      // A new version for this stage is an activity (and replaces the one before); updating answers on the same version isn't.
-      if (before?.projectVersionId !== current.id) {
+      // A new version for this stage is an activity (and replaces the one before), and so is coming back after a
+      // withdrawal; updating answers on the same version isn't.
+      if (reactivated || before?.projectVersionId !== current.id) {
         const base = { projectId, program: 'hackathon' as const, targetId: hackathonId, targetName: hackathonTargetName(h.event.name, stage.name, h.stages.length), actorId: user.id }
         await recordProjectActivity(tx, [
           { ...base, versionId: current.id, event: 'submitted' },
-          ...(before ? [{ ...base, versionId: before.projectVersionId, event: 'replaced' as const }] : []),
+          ...(before && before.projectVersionId !== current.id ? [{ ...base, versionId: before.projectVersionId, event: 'replaced' as const }] : []),
         ])
       }
-      return saved
+      return { entry: saved, reactivated }
     })
-    await recordAudit({ actorId: user.id, action: 'hackathon.entry.submit', entityType: 'StageEntry', entityId: entry.id, after: { stageId, projectVersionId: project.currentVersionId, trackIds } })
+    await recordAudit({ actorId: user.id, action: 'hackathon.entry.submit', entityType: 'StageEntry', entityId: entry.id, after: { stageId, projectVersionId: project.currentVersionId, trackIds, ...(reactivated && { reactivated: true }) } })
     revalidatePath(`/events/${h.event.slug}`, 'layout')
     return { slug: h.event.slug }
   },

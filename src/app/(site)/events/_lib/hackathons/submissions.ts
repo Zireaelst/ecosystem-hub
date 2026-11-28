@@ -25,7 +25,7 @@ export function canSubmitToStage(c: SubmitCtx): Check {
   if (state === 'upcoming') return { ok: false, reason: 'This stage is not open yet' }
   if (state !== 'open') return { ok: false, reason: 'Submissions for this stage are closed' }
   if (!c.team.includes(c.submitterId)) return { ok: false, reason: "Only the project's writers and owner can submit it" }
-  if (c.submissionStatus === 'withdrawn') return { ok: false, reason: 'This submission was withdrawn' }
+  // A withdrawn submission may come back while the stage is open (submitting reactivates it); a disqualification is the organisers' call and stays.
   if (c.submissionStatus === 'disqualified') return { ok: false, reason: 'This submission was disqualified' }
   if (!c.isFirstStage && c.stage.advancedOnly && !c.advancedFromPrevious) return { ok: false, reason: 'Only teams advanced from the previous stage can submit here' }
   if (c.team.length < c.teamSizeMin) return { ok: false, reason: `Teams need at least ${c.teamSizeMin} members - invite teammates on the project` }

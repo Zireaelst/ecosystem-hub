@@ -44,8 +44,8 @@ test('a later stage open to all takes teams that were not advanced (or never sub
   assert.equal(reason({ stage: { ...stage, advancedOnly: false }, advancedFromPrevious: false, submissionStatus: null }), 'ok')
 })
 
-test('withdrawn or disqualified submissions are out', () => {
-  assert.match(reason({ submissionStatus: 'withdrawn' }), /withdrawn/)
+test('a withdrawn submission may be submitted again, a disqualified one is out', () => {
+  assert.equal(reason({ submissionStatus: 'withdrawn' }), 'ok')
   assert.match(reason({ submissionStatus: 'disqualified' }), /disqualified/)
 })
 
