@@ -107,6 +107,8 @@ export const withdrawFromTooling = action({ schema: withdrawListingSchema, permi
 
 // ── Reviewers (`tooling.review`) ─────────────────────────────────────────────
 
+// Every review action updates with the listing as the page saw it as the `where`: a second reviewer or a resubmit in
+// between is refused (STALE), never applied to another version.
 const seenWhere = (s: { listingId: string; approvedVersionId: string | null; pendingVersionId: string | null }) => ({
   id: s.listingId, approvedVersionId: s.approvedVersionId, pendingVersionId: s.pendingVersionId, closedAt: null,
 })

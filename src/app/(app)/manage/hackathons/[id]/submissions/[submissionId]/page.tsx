@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { BackLink } from '@/components/back-link'
-import { getManagedHackathon } from '@/app/(site)/events/_lib/hackathons/queries'
+import { getManagedHackathon, getRegistrations } from '@/app/(site)/events/_lib/hackathons/queries'
+import { unregisteredMembers } from '@/app/(site)/events/_lib/hackathons/submissions'
 import { AnswerList } from '@/components/answer-fields'
 import { BuiltDuringEvent } from '@/components/built-during-event'
 import { ProjectVersionView } from '@/components/project-version-view'
@@ -21,9 +22,13 @@ export default async function SubmissionPage({ params }: { params: Promise<{ id:
     include: { entries: { include: { projectVersion: true, assignments: { include: { judge: { select: { email: true, user: { select: { name: true } } } }, review: true } } } } },
   })
   if (!s) notFound()
+  // A team may submit with members who aren't registered (or not approved) - say so. The team as of its latest entry.
+  const team = (s.entries.toSorted((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime())[0]?.teamSnapshot ?? []) as { userId: string; name: string }[]
+  const unregistered = unregisteredMembers({ team, registrations: await getRegistrations(h.id, team.map((m) => m.userId)) })
   return (
     <div className="space-y-8">
       <BackLink href={`/manage/hackathons/${h.id}/submissions`}>Submissions</BackLink>
+      {unregistered.length > 0 && <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">Not registered for this hackathon: {unregistered.join(', ')}.</p>}
       {h.stages.map((st) => {
         const e = s.entries.find((x) => x.stageId === st.id)
         if (!e) return null

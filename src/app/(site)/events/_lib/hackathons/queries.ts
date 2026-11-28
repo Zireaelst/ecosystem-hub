@@ -108,6 +108,18 @@ export const getPublicHackathon = cache(async (eventId: string, userId: string |
 
 export type PublicHackathon = NonNullable<Awaited<ReturnType<typeof getPublicHackathon>>>
 
+/** user id -> participant status in this hackathon, for the given users (no row = never registered). */
+export async function getRegistrations(hackathonId: string, userIds: string[]) {
+  const participants = await prisma.participant.findMany({ where: { hackathonId, userId: { in: userIds } }, select: { userId: true, status: true } })
+  return new Map(participants.map((p) => [p.userId, p.status]))
+}
+
+/** A project's hackathon team (readers excluded) with names, and each member's registration - for teamIssues. */
+export async function getTeamRegistrations(hackathonId: string, projectId: string) {
+  const team = (await prisma.projectMember.findMany({ where: { projectId, role: { in: TEAM_ROLES } }, select: { userId: true, user: { select: { name: true } } } })).map((m) => ({ userId: m.userId, name: m.user.name }))
+  return { team, registrations: await getRegistrations(hackathonId, team.map((m) => m.userId)) }
+}
+
 /** The viewer's team submissions in this hackathon (via project membership, readers excluded), with entries and pinned versions. */
 export async function getMySubmissions(hackathonId: string, userId: string) {
   return prisma.submission.findMany({

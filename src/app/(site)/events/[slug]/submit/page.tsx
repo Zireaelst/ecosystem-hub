@@ -8,8 +8,9 @@ import { COUNTRIES } from '@/lib/countries'
 import { formatEventRange } from '@/lib/dates'
 import { prisma } from '@/lib/db'
 import { requireUser } from '@/lib/guards'
-import { getMySubmissions, getPublicHackathon } from '../../_lib/hackathons/queries'
+import { getMySubmissions, getPublicHackathon, getTeamRegistrations } from '../../_lib/hackathons/queries'
 import { advancedStageIds, pickOpenStage } from '../../_lib/hackathons/rules'
+import { teamIssues } from '../../_lib/hackathons/submissions'
 import { getPublicEvent } from '../../_lib/queries'
 import { SubmitForm } from './submit-form'
 
@@ -39,7 +40,6 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
   const idx = pickOpenStage(h.stages, now, advancedStageIds(mines))
   const stage = h.stages[idx]
   if (!stage) return <Notice slug={slug} title="No stage is open">Submissions open with the next stage - see the timeline.</Notice>
-  const fields = await prisma.formField.findMany({ where: { stageId: stage.id }, orderBy: { order: 'asc' } })
   // Which of my projects may be picked: later "advanced only" stages only advanced teams; one submission per person unless multiple are allowed.
   const advanced = idx > 0 && stage.advancedOnly ? mines.filter((m) => m.entries.find((e) => e.stageId === h.stages[idx - 1]!.id)?.advancedAt) : null
   if (advanced && !advanced.length) {
@@ -52,6 +52,12 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
   const projectId = projects.find((p) => p.id === picked)?.id ?? projects[0]?.id ?? ''
   const mine = mines.find((m) => m.projectId === projectId)
   const entry = mine?.entries.find((e) => e.stageId === stage.id)
+  const [fields, team] = await Promise.all([
+    prisma.formField.findMany({ where: { stageId: stage.id }, orderBy: { order: 'asc' } }),
+    projectId ? getTeamRegistrations(h.id, projectId) : null,
+  ])
+  // Told up front, with names - not as an error after the whole form is filled in.
+  const issues = team ? teamIssues({ ...team, teamSizeMin: h.teamSizeMin, teamSizeMax: h.teamSizeMax }) : { blockers: [], warnings: [] }
   // Tracks are picked with a team's first submission - usually stage 1, or a later stage open to all.
   return (
     <div className="container-page max-w-3xl py-14">
@@ -69,7 +75,9 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
           projectId={projectId}
           canCreate={!only}
           tracks={h.tracks}
-          chooseTracks={idx === 0 || !mine}
+          blockers={issues.blockers}
+          warnings={issues.warnings}
+          chooseTracks={idx === 0 || !mine || !mine.trackIds.length}
           initialTrackIds={mine?.trackIds ?? []}
           fields={fields}
           initialAnswers={(entry?.answers as Record<string, unknown>) ?? {}}

@@ -11,8 +11,5 @@ Rules for this area. The root `AGENTS.md` applies too.
 - Where code lives: pickers + org rules are **core** (`src/lib/campus.ts`, `src/lib/organizations.ts`, `src/lib/organization-actions.ts`, `SearchSelect`'s `onCreate` / `onSearchChange` / `emptyText`) because the profile and the admin both need them; the profile form part is `profile/_components/university-fields.tsx`; this area owns permissions and the admin actions.
 - Permissions: `campus.view` (sensitive - students' emails, Telegram, study data; `/admin/campus`), `campus.manage` (the lists).
 
-## Later (planned, iterate with the program team)
-- Campus coordinators = **per-object power** (`UniversityCoordinator` table + `canCoordinate(user, university)`), not a permission - they see their university's students.
-- Students finding each other per university, projects together (a builder social network). Students are 18+.
-- The CRM joins on `rorId`: the portal stores it on `CrmOrganization` (picked from its own copy of the snapshot) and reads the hub's universities/members per `rorId` from the hub's `/api/v1` (the hub stays read-only towards the portal).
-- Hub-added universities back to the CRM: the portal reads them from the hub's `/api/v1` and files `CrmSuggestion`s.
+## Later
+- Campus coordinators will be **per-object power** (`UniversityCoordinator` table + `canCoordinate(user, university)`), not a permission. The CRM joins on `rorId`, reading from the hub's `/api/v1` (the hub stays read-only towards the portal).

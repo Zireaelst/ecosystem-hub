@@ -83,7 +83,7 @@ export const submitToStage = action(
       const sub = await tx.submission.upsert({
         where: { hackathonId_projectId: { hackathonId, projectId } },
         create: { hackathonId, projectId, trackIds, createdById: user.id },
-        update: idx === 0 ? { trackIds } : {}, // tracks are chosen in the first stage (or a team's first submission)
+        update: idx === 0 || !submission?.trackIds.length ? { trackIds } : {}, // tracks are chosen in the first stage, a team's first submission, or when it has none yet (tracks added later)
       })
       const before = await tx.stageEntry.findUnique({ where: { submissionId_stageId: { submissionId: sub.id, stageId } }, select: { projectVersionId: true } })
       const saved = await tx.stageEntry.upsert({

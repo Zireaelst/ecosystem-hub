@@ -114,6 +114,17 @@ test('deployed addresses and socials: an empty row is dropped, a half-filled one
   assert.equal(parse({ socials: [{ tag: 'x', url: 'not a link' }] }).error?.issues[0]?.message, 'Socials: Enter a full link, e.g. https://example.com')
 })
 
+test('link and date errors name their field; only real video hosts are kept out of the demo links', () => {
+  const msg = (o: Partial<ProjectFieldsInput>) => parse(o).error?.issues[0]?.message
+  assert.equal(msg({ websiteUrl: 'not a link' }), 'Website: Enter a full link, e.g. https://example.com')
+  assert.equal(msg({ githubRepos: ['not a link'] }), 'Code repositories: Enter a full link, e.g. https://example.com')
+  assert.equal(msg({ demoLinks: ['not a link'] }), 'Demo and other links: Enter a full link, e.g. https://example.com')
+  assert.equal(msg({ videoUrl: 'https://example.com/v' }), 'Demo video: use a YouTube, Loom or Vimeo link')
+  assert.equal(msg({ launchDate: '2026-13-45' }), 'Launch date: Pick a valid date')
+  assert.equal(msg({ demoLinks: ['https://www.loom.com/share/1'] }), 'Demo and other links: put YouTube and Loom links in the demo video field')
+  assert.deepEqual(projectFieldsSchema.parse({ ...base, demoLinks: ['bloom.com/app', 'https://github.com/x/loom.com-clone'] }).demoLinks, ['https://bloom.com/app', 'https://github.com/x/loom.com-clone'])
+})
+
 test('launch date is an optional real calendar day', () => {
   assert.equal(projectFieldsSchema.parse(base).launchDate, null)
   assert.equal(projectFieldsSchema.parse({ ...base, launchDate: '' }).launchDate, null)

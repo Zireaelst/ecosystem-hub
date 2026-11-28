@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Plus } from 'lucide-react'
+import { toast } from 'sonner'
 import { ProjectForm } from '@/app/(app)/projects/_components/project-form'
 import { submitToStage } from '@/app/(site)/events/_lib/hackathons/submission-actions'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -58,6 +59,9 @@ export function SubmitForm(props: {
   projectId: string
   /** false = the project is fixed (advanced team, or one submission per person). */
   canCreate: boolean
+  /** teamIssues of the selected project: `blockers` = the server will refuse (team size), `warnings` = it won't (unregistered teammates). */
+  blockers: string[]
+  warnings: string[]
   tracks: { id: string; name: string }[]
   chooseTracks: boolean
   initialTrackIds: string[]
@@ -95,6 +99,7 @@ export function SubmitForm(props: {
         // events bubble up here through the portal and would submit the selected project too.
         if (e.target !== e.currentTarget) return
         e.preventDefault()
+        if (props.chooseTracks && props.tracks.length > 0 && !trackIds.length) return void toast.error('Pick at least one track')
         run(async () => {
           const res = await submitToStage({ hackathonId: props.hackathonId, stageId: props.stageId, projectId, trackIds, answers, preexistingIdea, builtDuringEvent })
           if (res.ok) router.push(`/events/${res.data.slug}`)
@@ -135,6 +140,14 @@ export function SubmitForm(props: {
             <Link href={`/projects/${project.slug}/edit?next=${back}`} className="underline decoration-brand underline-offset-2">Complete it</Link>
           </p>
         )}
+        {/* Shown, never enforced here: the check ran when the page loaded and a teammate may have fixed it since - the server decides on submit. */}
+        {project && props.blockers.length + props.warnings.length > 0 && (
+          <div role="alert" className="mt-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+            {props.blockers.length > 0 && <p>This team can&apos;t submit yet:</p>}
+            <ul className="mt-1 list-disc space-y-1 pl-5">{[...props.blockers, ...props.warnings].map((b) => <li key={b}>{b}</li>)}</ul>
+            <p className="mt-2"><Link href={`/projects/${project.slug}`} className="underline decoration-brand underline-offset-2">Open the project team</Link></p>
+          </div>
+        )}
         {project && (
           <p className="mt-3 text-sm text-fg-muted">
             {props.submittedVersion && props.submittedVersion === project.versionNumber && project.sealed
@@ -149,7 +162,8 @@ export function SubmitForm(props: {
 
       {props.chooseTracks && props.tracks.length > 0 && (
         <fieldset>
-          <legend className="mb-3 text-lg">Tracks</legend>
+          <legend className="text-lg">Tracks<span className="text-brand"> *</span></legend>
+          <p className="mb-3 mt-1 text-sm text-fg-muted">Pick at least one.</p>
           <ChipToggle label="Tracks" options={props.tracks.map((t) => ({ value: t.id, label: t.name }))} value={trackIds} onChange={setTrackIds} />
         </fieldset>
       )}
