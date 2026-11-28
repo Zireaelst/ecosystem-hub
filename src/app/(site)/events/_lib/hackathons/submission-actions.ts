@@ -43,7 +43,7 @@ export const submitToStage = action(
 
     const [submission, participants, clash] = await Promise.all([
       prisma.submission.findUnique({ where: { hackathonId_projectId: { hackathonId, projectId } }, include: { entries: { select: { stageId: true, advancedAt: true } } } }),
-      prisma.participant.findMany({ where: { hackathonId, status: 'active', userId: { in: team } }, select: { userId: true } }),
+      prisma.participant.findMany({ where: { hackathonId, status: { in: ['active', 'rejected'] }, userId: { in: team } }, select: { userId: true, status: true } }),
       h.allowMultipleSubmissions ? null : prisma.submission.findFirst({ where: { hackathonId, status: 'active', projectId: { not: projectId }, project: { members: { some: { userId: { in: team }, role: { in: TEAM_ROLES } } } } }, select: { id: true } }),
     ])
     const prev = h.stages[idx - 1]
@@ -53,7 +53,8 @@ export const submitToStage = action(
       advancedFromPrevious: !!prev && !!submission?.entries.find((e) => e.stageId === prev.id)?.advancedAt,
       submissionStatus: submission?.status ?? null,
       team,
-      activeParticipants: new Set(participants.map((p) => p.userId)),
+      activeParticipants: new Set(participants.filter((p) => p.status === 'active').map((p) => p.userId)),
+      rejectedParticipants: new Set(participants.filter((p) => p.status === 'rejected').map((p) => p.userId)),
       teamSizeMin: h.teamSizeMin,
       teamSizeMax: h.teamSizeMax,
       submitterId: user.id,

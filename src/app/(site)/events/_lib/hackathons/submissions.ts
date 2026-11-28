@@ -12,6 +12,8 @@ type SubmitCtx = {
   /** Current project member user ids. */
   team: string[]
   activeParticipants: ReadonlySet<string>
+  /** Team members whose registration an organiser rejected (final). */
+  rejectedParticipants: ReadonlySet<string>
   teamSizeMin: number
   teamSizeMax: number | null
   submitterId: string
@@ -31,6 +33,8 @@ export function canSubmitToStage(c: SubmitCtx): Check {
   // Only the submitter has to be registered. Teammates who aren't are a warning (teamIssues) and flagged for the
   // organisers (unregisteredMembers) - a team must not miss the deadline because one member didn't register.
   if (!c.activeParticipants.has(c.submitterId)) return { ok: false, reason: 'Register for the hackathon before you submit' }
+  // A rejection is final: a rejected person can't take part through a teammate's project.
+  if (c.team.some((u) => c.rejectedParticipants.has(u))) return { ok: false, reason: 'A team member’s registration wasn’t approved - remove them from the project team to submit' }
   return { ok: true }
 }
 
@@ -40,15 +44,18 @@ type Team = { team: { userId: string; name: string }[]; /** user id -> participa
 
 /**
  * What the submit page tells a team before it fills in the form, with names. `blockers` are the team rules of
- * canSubmitToStage (size); `warnings` don't stop a submission (teammates without an active registration).
+ * canSubmitToStage (size, rejected members); `warnings` don't stop a submission (teammates not registered or pending).
  */
 export function teamIssues(c: Team & { teamSizeMin: number; teamSizeMax: number | null }): { blockers: string[]; warnings: string[] } {
   const blockers: string[] = []
   if (c.team.length < c.teamSizeMin) blockers.push(`Teams need at least ${c.teamSizeMin} members, this one has ${c.team.length} - invite teammates on the project.`)
   if (c.teamSizeMax != null && c.team.length > c.teamSizeMax) blockers.push(`Teams can have at most ${c.teamSizeMax} members, this one has ${c.team.length}.`)
+  const status = (m: { userId: string }) => c.registrations.get(m.userId) ?? ''
+  const rejected = c.team.filter((m) => status(m) === 'rejected').map((m) => m.name)
+  if (rejected.length) blockers.push(`The registration of ${names(rejected)} wasn’t approved - remove them from the project team to submit.`)
   const warnings: string[] = []
-  const pending = c.team.filter((m) => c.registrations.get(m.userId) === 'pending').map((m) => m.name)
-  const missing = c.team.filter((m) => !['active', 'pending'].includes(c.registrations.get(m.userId) ?? '')).map((m) => m.name)
+  const pending = c.team.filter((m) => status(m) === 'pending').map((m) => m.name)
+  const missing = c.team.filter((m) => !['active', 'pending', 'rejected'].includes(status(m))).map((m) => m.name)
   if (missing.length) warnings.push(`${names(missing)} ${missing.length === 1 ? 'isn’t' : 'aren’t'} registered for this hackathon. You can submit, but the organisers see it - ask them to register on the event page.`)
   if (pending.length) warnings.push(`The registration of ${names(pending)} is still waiting for the organisers’ approval.`)
   return { blockers, warnings }
