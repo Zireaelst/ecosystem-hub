@@ -4,9 +4,9 @@ import crypto from 'node:crypto'
 import { after } from 'next/server'
 import { cache } from 'react'
 import { z } from 'zod'
-import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db'
-import { chapterGroupSlug, isStale, normalizeTier, type PortalTier } from '@/lib/groups'
+import { ensureChapterGroups } from '@/lib/chapter-groups'
+import { isStale, normalizeTier, type PortalTier } from '@/lib/groups'
 
 // Member portal (members.team1.network). The hub keeps a READ-ONLY copy of each
 // user's tier + chapters incl. primary flag (PortalProfile / PortalChapterMembership), refreshed on
@@ -39,37 +39,6 @@ async function fetchPortalMember(email: string): Promise<z.infer<typeof memberSc
   } catch (err) {
     logger.error({ err }, '[member-portal] member lookup failed')
     return null
-  }
-}
-
-/** Create/rename the automatic group of each (live) chapter. Never deletes (keeps stats history). */
-export async function ensureChapterGroups(chapters: { slug: string; name: string }[]): Promise<void> {
-  if (!chapters.length) return
-  const existing = await prisma.group.findMany({ select: { id: true, slug: true, name: true, portalChapterSlug: true } })
-  const bySlug = new Map(existing.filter((g) => g.portalChapterSlug).map((g) => [g.portalChapterSlug!, g]))
-  const manualSlugs = new Set(existing.filter((g) => !g.portalChapterSlug).map((g) => g.slug))
-  for (const c of chapters) {
-    const group = bySlug.get(c.slug)
-    if (group && group.name !== c.name) await prisma.group.update({ where: { id: group.id }, data: { name: c.name } })
-    if (!group) {
-      try {
-        await prisma.group.create({ data: { name: c.name, slug: chapterGroupSlug(c.slug, manualSlugs), portalChapterSlug: c.slug } })
-      } catch (err) {
-        if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')) throw err
-        // A concurrent create of the same chapter is fine; otherwise a manual group holds the slug (or `<slug>-chapter`).
-        if (!(await prisma.group.findFirst({ where: { portalChapterSlug: c.slug }, select: { id: true } }))) logger.warn({ slug: c.slug }, '[member-portal] chapter group slug collision')
-      }
-    }
-  }
-}
-
-/** Mirror the public chapter directory into chapter groups. Returns an error message or null. */
-export async function syncChapterGroups(): Promise<string | null> {
-  try {
-    await ensureChapterGroups(await listPortalChapters())
-    return null
-  } catch (err) {
-    return err instanceof Error ? err.message : 'unknown error'
   }
 }
 
@@ -106,14 +75,6 @@ export const getPortalProfile = cache(async (userId: string): Promise<PortalProf
   if (!row) return null
   return { tier: normalizeTier(row.tier), fetchedAt: row.fetchedAt, chapters: row.chapters.map((c) => ({ slug: c.chapterSlug, name: c.chapterName, lead: c.lead, primary: c.primary })) }
 })
-
-/** Public chapter directory (anonymous) for chapter groups (syncChapterGroups). Throws on failure. */
-export async function listPortalChapters(): Promise<{ slug: string; name: string }[]> {
-  const res = await fetch(`${PORTAL_URL}/api/v1/chapters`, { signal: AbortSignal.timeout(10_000), next: { revalidate: 300 } })
-  if (!res.ok) throw new Error(`Member portal answered ${res.status}`)
-  const body = z.object({ data: z.array(z.object({ slug: z.string(), name: z.string() })) }).parse(await res.json())
-  return body.data
-}
 
 /** Admin-curated public stats (anonymous), already formatted ("60+"). Empty on failure - the home page must not break. */
 export async function getPortalStats(): Promise<Record<string, string>> {

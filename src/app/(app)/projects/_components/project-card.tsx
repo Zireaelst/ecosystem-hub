@@ -1,10 +1,9 @@
 import Link from 'next/link'
 import { Flag, Plus } from 'lucide-react'
-import { projectNudge } from '@/app/(app)/dashboard/_lib/highlights'
 import { formatRelative, formatShortDate } from '@/lib/dates'
 import { PROJECT_MATURITY, type ProjectMaturity } from '@/lib/project-maturity'
 import { cn, initials } from '@/lib/utils'
-import { missingForSubmission } from '../_lib/rules'
+import { missingForSubmission, projectNudge } from '../_lib/rules'
 
 // The maturity ladder without "archived" - the steps a project climbs.
 const LADDER: ProjectMaturity[] = (Object.keys(PROJECT_MATURITY) as ProjectMaturity[]).filter((k) => k !== 'archived')

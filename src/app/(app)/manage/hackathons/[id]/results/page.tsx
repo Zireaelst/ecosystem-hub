@@ -37,6 +37,9 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
           .map((s) => ({ id: s.id, label: `${s.entries[0]!.projectVersion.name} (left in ${s.entries[0]!.stage.name})` }))
       : []),
   ]
+  // An awardee disqualified (or withdrawn) later is no longer an option - keep it visible so it can be cleared.
+  const withCurrent = (opts: { id: string; label: string }[], current?: string) =>
+    current && !opts.some((o) => o.id === current) ? [...opts, { id: current, label: '(disqualified)' }] : opts
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -64,7 +67,7 @@ export default async function ResultsPage({ params }: { params: Promise<{ id: st
                 </div>
                 <div className="flex flex-col gap-2 sm:w-96">
                   {prizePlaces(p).map((place) => (
-                    <AwardSelect key={place} hackathonId={h.id} prizeId={p.id} placement={place} label={p.placementTo ? placeTitle(place) : undefined} value={p.awards.find((a) => a.placement === place)?.submissionId ?? null} options={options(p.trackId)} />
+                    <AwardSelect key={place} hackathonId={h.id} prizeId={p.id} placement={place} label={p.placementTo ? placeTitle(place) : undefined} value={p.awards.find((a) => a.placement === place)?.submissionId ?? null} options={withCurrent(options(p.trackId), p.awards.find((a) => a.placement === place)?.submissionId)} />
                   ))}
                 </div>
               </li>

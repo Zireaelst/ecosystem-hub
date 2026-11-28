@@ -3,16 +3,17 @@ import { notFound } from 'next/navigation'
 import { Settings2 } from 'lucide-react'
 import { getManagedHackathon, listRegistrations, REGISTRATION_SORTS } from '@/app/(site)/events/_lib/hackathons/queries'
 import type { Answers } from '@/components/answer-fields'
-import { DataTable } from '@/components/data-table'
 import { Pager } from '@/components/layout/pager'
 import { SearchForm } from '@/components/layout/search-form'
 import { SectionCard } from '@/components/section-card'
 import { Button } from '@/components/ui/button'
+import { formatUtc } from '@/lib/dates'
 import { requireUser } from '@/lib/guards'
 import { pageParam, sortParams, textParam } from '@/lib/params'
+import { utcToZoned } from '@/lib/timezones'
 import { cn } from '@/lib/utils'
 import { FieldList } from '../_components/field-editor'
-import { ApprovalSettings, BulkApprove, RegistrationDetails, ReviewButtons, SelectRow } from '../_components/registration-controls'
+import { ApprovalSettings, RegistrationDetails, RegistrationTable, ReviewButtons } from '../_components/registration-controls'
 
 export const metadata = { title: 'Registration' }
 
@@ -50,20 +51,23 @@ export default async function RegistrationPage({ params, searchParams }: {
   const { rows, hasMore, counts } = await listRegistrations(h.id, { status: status.key, q, sort, page, pageSize: PAGE_SIZE })
   // Empty tabs only clutter - except "To review" while approval is on, and "Registered".
   const tabs = STATUSES.filter((s) => s.key === status.key || s.key === 'active' || counts[s.key] || (s.key === 'pending' && h.requireApproval))
-  const reviewable = !settings && status.key === 'pending' || status.key === 'rejected'
+  const reviewable = !settings && (status.key === 'pending' || status.key === 'rejected')
   const inviteUrl = h.inviteToken ? `${siteUrl()}/events/${h.event.slug}/join?invite=${h.inviteToken}` : null
-
+  // Kept on tab links, search and pager; the default sort stays out of the URL.
+  const sortKeep: Record<string, string> = sort.key === 'createdAt' && sort.dir === 'asc' ? {} : { sort: sort.key, dir: sort.dir }
+  const keepQs = (extra: Record<string, string>) => new URLSearchParams({ ...extra, ...(q && { q }), ...sortKeep }).toString()
 
   const table = (
-    <DataTable
+    <RegistrationTable
+      hackathonId={h.id}
+      reviewable={reviewable}
       id={`hackathon-registrations-${h.id}`}
       sort={sort}
-      empty={q ? 'No one found.' : 'No one here.'}
+      empty={page > 1 && rows.length === 0 ? 'Nothing on this page.' : q ? 'No one found.' : 'No one here.'}
       columns={[
-        ...(reviewable ? [{ key: 'select', label: '', hideable: false }] : []),
         { key: 'name', label: 'Name', sortable: true, hideable: false },
         { key: 'email', label: 'Email', sortable: true },
-        { key: 'createdAt', label: 'Registered', sortable: true, className: 'whitespace-nowrap' },
+        { key: 'createdAt', label: `Registered (${h.timezone})`, sortable: true, className: 'whitespace-nowrap' },
         ...h.fields.map((f) => ({ key: f.id, label: f.label })),
         { key: 'actions', label: '', hideable: false },
       ]}
@@ -72,11 +76,10 @@ export default async function RegistrationPage({ params, searchParams }: {
         return {
           id: r.id,
           cells: {
-            select: <SelectRow id={r.id} label={r.user.name} />,
             name: <span className="text-fg-heading">{r.user.name}</span>,
             email: r.user.email,
-            // admin tables print UTC
-            createdAt: r.createdAt.toISOString().slice(0, 16).replace('T', ' '),
+            // External organisers read this - the hackathon's zone like its public dates (UTC on hover).
+            createdAt: <span title={formatUtc(r.createdAt)}>{utcToZoned(r.createdAt, h.timezone).replace('T', ' ')}</span>,
             ...Object.fromEntries(h.fields.map((f) => {
               const text = answerText(answers[f.id])
               return [f.id, <span key={f.id} className="block max-w-xs truncate" title={text}>{text}</span>]
@@ -103,7 +106,7 @@ export default async function RegistrationPage({ params, searchParams }: {
             return (
               <Link
                 key={s.key}
-                href={`?status=${s.key}`}
+                href={`?${keepQs({ status: s.key })}`}
                 scroll={false}
                 aria-current={active ? 'page' : undefined}
                 className={cn('inline-flex min-h-9 items-center gap-2 rounded-md px-3 text-sm whitespace-nowrap transition-colors', active ? 'bg-surface-hover text-fg-heading shadow-xs' : 'text-fg-muted hover:text-fg-heading')}
@@ -133,9 +136,9 @@ export default async function RegistrationPage({ params, searchParams }: {
       ) : (
         <section className="min-w-0">
           <p className="mb-4 text-sm text-fg-muted">{status.hint}</p>
-          <SearchForm q={q} placeholder="Search name or email" keep={{ status: status.key }} />
-          {reviewable ? <BulkApprove hackathonId={h.id} ids={rows.map((r) => r.id)}>{table}</BulkApprove> : table}
-          <Pager page={page} hasMore={hasMore} params={{ status: status.key, q, sort: sort.key, dir: sort.dir }} />
+          <SearchForm q={q} placeholder="Search name or email" keep={{ status: status.key, ...sortKeep }} />
+          {table}
+          <Pager page={page} hasMore={hasMore} params={{ status: status.key, q, sort: sort.key, dir: sort.dir }} total={counts[status.key] ?? 0} pageSize={PAGE_SIZE} empty={rows.length === 0} />
         </section>
       )}
     </div>

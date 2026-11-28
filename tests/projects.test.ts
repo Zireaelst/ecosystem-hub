@@ -1,6 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { ASSIGNABLE_ROLES, canEditProject, canManageTeam, milestoneDoneAt, missingForSubmission, versionChanged } from '@/app/(app)/projects/_lib/rules'
+import { ASSIGNABLE_ROLES, byActivity, canEditProject, canManageTeam, milestoneDoneAt, missingForSubmission, projectNudge, versionChanged } from '@/app/(app)/projects/_lib/rules'
 import { milestoneSchema, projectFieldsSchema, type ProjectFieldsInput } from '@/app/(app)/projects/_lib/schemas'
 
 const base: ProjectFieldsInput = {
@@ -148,4 +148,20 @@ test('wasReplaced: only submission-sealed versions that lost their stage entries
   assert.equal(wasReplaced({ sealedAt, note, entries: 1 }), false)
   assert.equal(wasReplaced({ sealedAt, note: 'Added mainnet deploy', entries: 0 }), false)
   assert.equal(wasReplaced({ sealedAt: null, note: null, entries: 0 }), false)
+})
+
+test('byActivity: active by last update, archived last', () => {
+  const p = (id: string, maturity: string | null, at: string) => ({ id, maturity, updatedAt: new Date(at) })
+  const sorted = [p('old', 'mvp', '2026-09-01'), p('arch', 'archived', '2026-10-08'), p('new', 'live', '2026-10-05'), p('unset', null, '2026-09-15')].sort(byActivity)
+  assert.deepEqual(sorted.map((x) => x.id), ['new', 'unset', 'old', 'arch'])
+})
+
+test('projectNudge: archived silent, then stage, missing fields, staleness, milestone', () => {
+  const ok = { daysSinceUpdate: 3, maturity: 'mvp', nextMilestone: { title: 'Mainnet', targetDate: '2026-12-01' }, missing: 0 }
+  assert.equal(projectNudge(ok), null)
+  assert.equal(projectNudge({ ...ok, maturity: 'archived', missing: 4 }), null)
+  assert.equal(projectNudge({ ...ok, maturity: null, missing: 4 }), 'Set the project stage')
+  assert.equal(projectNudge({ ...ok, missing: 1, daysSinceUpdate: 90 }), '1 field missing before you can submit')
+  assert.equal(projectNudge({ ...ok, daysSinceUpdate: 90 }), 'No updates in 90 days - still current?')
+  assert.equal(projectNudge({ ...ok, nextMilestone: null }), 'Add a milestone to show where it is heading')
 })

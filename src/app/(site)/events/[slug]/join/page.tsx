@@ -10,6 +10,7 @@ import { requireUser } from '@/lib/guards'
 import { hasCompleteBasicProfile } from '@/lib/profile'
 import { cn } from '@/lib/utils'
 import { getPublicHackathon } from '../../_lib/hackathons/queries'
+import { canJoin } from '../../_lib/hackathons/rules'
 import { getPublicEvent } from '../../_lib/queries'
 import { JoinForm } from './join-form'
 
@@ -24,19 +25,30 @@ function EventLink({ slug, name }: { slug: string; name: string }) {
 }
 
 export default async function JoinPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ invite?: string }> }) {
-  const { slug } = await params
-  const { invite } = await searchParams
-  const user = await requireUser()
+  const [{ slug }, { invite }, user] = await Promise.all([params, searchParams, requireUser()])
   const event = await getPublicEvent(slug)
   if (!event) notFound()
-  const h = await getPublicHackathon(event.id, user.id)
-  if (!h) notFound()
   // Only to pick the copy - joinHackathon re-checks the invite.
-  const [invited, profile] = await Promise.all([
-    typeof invite === 'string' ? prisma.hackathon.count({ where: { id: h.id, inviteToken: invite } }).then((n) => n > 0) : false,
+  const [h, invited, profile] = await Promise.all([
+    getPublicHackathon(event.id, user.id),
+    typeof invite === 'string' ? prisma.hackathon.count({ where: { eventId: event.id, inviteToken: invite } }).then((n) => n > 0) : false,
     prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { name: true, country: true, builderRoles: true } }),
   ])
+  if (!h) notFound()
   if (h.joined || h.registration === 'pending' || (h.registration === 'rejected' && !invited)) redirect(`/events/${slug}`)
+  const now = new Date()
+  // Same rules as joinHackathon, minus the terms (accepted in the form) - don't let anyone fill a form that gets refused.
+  const check = canJoin(h, { now, participants: h._count.participants, existing: h.registration, invited, acceptedTerms: true })
+  if (!check.ok) {
+    const opens = h.registrationOpensAt && now < h.registrationOpensAt ? ` - it opens ${formatEventRange(h.registrationOpensAt, null, h.timezone)}` : ''
+    return (
+      <div className="container-page max-w-xl py-20 text-center">
+        <EventLink slug={slug} name={event.name} />
+        <h1 className="mt-6 text-3xl">Register for Hackathon</h1>
+        <p className="mt-3 text-fg-muted">{check.reason}{opens}.</p>
+      </div>
+    )
+  }
   if (!hasCompleteBasicProfile(profile)) {
     return (
       <div className="container-page max-w-xl py-20 text-center">
@@ -49,7 +61,6 @@ export default async function JoinPage({ params, searchParams }: { params: Promi
   }
 
   const needsApproval = h.requireApproval && !invited
-  const now = new Date()
   const firstStage = h.stages.find((s) => s.closesAt > now)
   const location = event.isOnline ? 'Online' : [event.city, event.country].filter(Boolean).join(', ')
   const teamSize = h.teamSizeMax == null ? `${h.teamSizeMin}+ people` : h.teamSizeMin === h.teamSizeMax ? `${h.teamSizeMin} ${h.teamSizeMin === 1 ? 'person' : 'people'}` : `${h.teamSizeMin}–${h.teamSizeMax} people`

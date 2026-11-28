@@ -8,11 +8,15 @@ export function upcomingEventWhere(now = new Date()) {
   return { OR: [{ endAt: { gte: now } }, { endAt: null, startAt: { gte: now } }] }
 }
 
+/** "Past" = the exact complement of upcoming. Not `NOT: upcoming`: SQL NULL logic would drop events without an end. */
+export function pastEventWhere(now = new Date()) {
+  return { OR: [{ endAt: { lt: now } }, { endAt: null, startAt: { lt: now } }] }
+}
+
 /** Published events, upcoming or past (unlisted ones never). */
 export async function listPublicEvents(when: 'upcoming' | 'past', take: number, skip = 0, hackathonsOnly = false) {
-  const upcoming = upcomingEventWhere()
   return prisma.event.findMany({
-    where: { status: 'published', ...(hackathonsOnly && { hackathon: { status: 'published' as const } }), ...(when === 'upcoming' ? upcoming : { NOT: upcoming }) },
+    where: { status: 'published', ...(hackathonsOnly && { hackathon: { status: 'published' as const } }), ...(when === 'upcoming' ? upcomingEventWhere() : pastEventWhere()) },
     orderBy: { startAt: when === 'upcoming' ? 'asc' : 'desc' },
     skip,
     take,

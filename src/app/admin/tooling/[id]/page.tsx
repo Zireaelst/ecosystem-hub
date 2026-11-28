@@ -11,6 +11,7 @@ import { SectionCard } from '@/components/section-card'
 import { StatusPill } from '@/components/status-pill'
 import { formatUtc } from '@/lib/dates'
 import { requirePermission } from '@/lib/guards'
+import { fromParam } from '@/lib/params'
 import { ApproveButton, RejectButton, RemoveButton } from '../_components/review-actions'
 
 export const metadata: Metadata = { title: 'Tooling review' }
@@ -25,7 +26,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-export default async function ToolingReviewPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ToolingReviewPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string | string[] }> }) {
   await requirePermission('tooling.review')
   const l = await getListingForReview((await params).id)
   if (!l) notFound()
@@ -39,7 +40,7 @@ export default async function ToolingReviewPage({ params }: { params: Promise<{ 
   ]
   return (
     <>
-      <BackLink href="/admin/tooling">Tooling</BackLink>
+      <BackLink href={`/admin/tooling${fromParam((await searchParams).from)}`}>Tooling</BackLink>
       <PageHeader title={name} description={`/tooling/${l.project.slug}`} />
       <div className="grid gap-6">
         <SectionCard title="Status" actions={!removeProblem(l) && <RemoveButton seen={seen} />}>

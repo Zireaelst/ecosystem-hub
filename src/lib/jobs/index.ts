@@ -7,6 +7,7 @@ import { sendSystemAlert } from '@/lib/system-alert'
 import { eventsPortalImportJob } from '@/app/(site)/events/_lib/jobs/events-portal-import'
 import { eventsRefreshJob } from '@/app/(site)/events/_lib/jobs/events-refresh'
 import { authCleanupJob } from './auth-cleanup'
+import { chapterGroupsSyncJob } from './chapter-groups-sync'
 
 /**
  * Background job registry. Jobs run in the pg-boss worker (src/worker.ts) on
@@ -31,7 +32,7 @@ export interface Job {
   run(data?: Record<string, unknown>): Promise<Record<string, unknown>>
 }
 
-export const JOBS: Job[] = [authCleanupJob, eventsRefreshJob, eventsPortalImportJob]
+export const JOBS: Job[] = [authCleanupJob, eventsRefreshJob, eventsPortalImportJob, chapterGroupsSyncJob]
 
 /** Run a job wrapped in a JobRun record. Never throws - failures are recorded. */
 export async function executeJob(job: Job, data?: Record<string, unknown>): Promise<void> {

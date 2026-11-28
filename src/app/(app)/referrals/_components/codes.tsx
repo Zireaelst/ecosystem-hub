@@ -3,12 +3,12 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import { CopyButton } from '@/components/copy-button'
+import { DataTable } from '@/components/data-table'
 import { Field } from '@/components/field'
 import { FormDialog } from '@/components/form-dialog'
 import { QrCodeDialog } from '@/components/qr-code-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useActionToast } from '@/hooks/use-action-toast'
 import { createReferralCode, updateReferralCode } from '../_lib/actions'
 
@@ -58,36 +58,34 @@ function EditLabelDialog({ row }: { row: CodeRow }) {
 export function CodeTable({ codes, siteUrl }: { codes: CodeRow[]; siteUrl: string }) {
   const { pending, run } = useActionToast()
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-surface-2">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Code</TableHead>
-            <TableHead>Label</TableHead>
-            <TableHead className="text-right">Onboardings</TableHead>
-            <TableHead><span className="sr-only">Actions</span></TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {codes.map((c) => (
-            <TableRow key={c.id} className={c.active ? undefined : 'opacity-60'}>
-              <TableCell><code className="text-fg-heading">{c.code}</code>{!c.active && <span className="ml-2 text-xs text-fg-faint">inactive</span>}</TableCell>
-              <TableCell className="text-fg-muted">{c.label ?? '-'}</TableCell>
-              <TableCell className="text-right tabular-nums">{c.onboardings}</TableCell>
-              <TableCell>
-                <div className="flex justify-end gap-1">
-                {c.active && <CopyButton value={linkFor(siteUrl, c.code)} label="Copy link" />}
-                {c.active && <QrCodeDialog value={linkFor(siteUrl, c.code)} filename={`team1-ref-${c.code}`} title={`QR code · ${c.code}`} label="QR code for this link" />}
-                <EditLabelDialog row={c} />
-                <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => updateReferralCode({ id: c.id, label: c.label ?? '', active: !c.active }), c.active ? 'Deactivated' : 'Activated')}>
-                  {c.active ? 'Deactivate' : 'Activate'}
-                </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <DataTable
+      id="referral-codes"
+      columns={[
+        { key: 'code', label: 'Code', sortable: true, hideable: false },
+        { key: 'label', label: 'Label', sortable: true },
+        { key: 'onboardings', label: 'Onboardings', sortable: true, firstDir: 'desc', className: 'text-right' },
+        { key: 'actions', label: '', hideable: false, className: 'text-right whitespace-nowrap' },
+      ]}
+      rows={codes.map((c) => ({
+        id: c.id,
+        className: c.active ? undefined : 'opacity-60',
+        sort: { code: c.code, label: c.label ?? '', onboardings: c.onboardings },
+        cells: {
+          code: <><code className="text-fg-heading">{c.code}</code>{!c.active && <span className="ml-2 text-xs text-fg-faint">inactive</span>}</>,
+          label: <span className="text-fg-muted">{c.label ?? '-'}</span>,
+          onboardings: <span className="tabular-nums">{c.onboardings}</span>,
+          actions: (
+            <div className="flex justify-end gap-1">
+              {c.active && <CopyButton value={linkFor(siteUrl, c.code)} label="Copy link" />}
+              {c.active && <QrCodeDialog value={linkFor(siteUrl, c.code)} filename={`team1-ref-${c.code}`} title={`QR code · ${c.code}`} label="QR code for this link" />}
+              <EditLabelDialog row={c} />
+              <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => updateReferralCode({ id: c.id, label: c.label ?? '', active: !c.active }), c.active ? 'Deactivated' : 'Activated')}>
+                {c.active ? 'Deactivate' : 'Activate'}
+              </Button>
+            </div>
+          ),
+        },
+      }))}
+    />
   )
 }

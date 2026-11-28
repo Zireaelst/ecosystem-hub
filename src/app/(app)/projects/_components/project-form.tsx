@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useTransition } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { ChipToggle } from '@/components/chip-toggle'
@@ -71,11 +72,11 @@ function SubmissionReadiness({ f }: { f: ProjectFields }) {
 }
 
 /**
- * `next`: where to go after saving (e.g. back to a hackathon submission).
+ * `next`: where to go after saving or cancelling (e.g. back to a hackathon submission); already checked by `safeNext`. Without it, Cancel goes to the project (`slug`) or the list.
  * `onSaved`: embedded use (dialog) - called instead of navigating.
  * `countries` comes from the server (Intl names differ between Node and browsers); `defaultCountry` prefills a new project (the creator's profile country).
  */
-export function ProjectForm({ projectId, initial, next, onSaved, onCancel, countries, defaultCountry }: { projectId?: string; initial?: ProjectFields; next?: string | null; onSaved?: (p: { id: string; slug: string }) => void; onCancel?: () => void; countries: { code: string; name: string }[]; defaultCountry?: string | null }) {
+export function ProjectForm({ projectId, slug, initial, next, onSaved, onCancel, countries, defaultCountry }: { projectId?: string; slug?: string; initial?: ProjectFields; next?: string | null; onSaved?: (p: { id: string; slug: string }) => void; onCancel?: () => void; countries: { code: string; name: string }[]; defaultCountry?: string | null }) {
   const router = useRouter()
   const [f, setF] = useState<ProjectFields>(initial ?? { ...EMPTY, country: defaultCountry ?? null })
   const [pending, start] = useTransition()
@@ -212,7 +213,9 @@ export function ProjectForm({ projectId, initial, next, onSaved, onCancel, count
 
         <div className="flex gap-3">
           <Button type="submit" disabled={pending}>{projectId ? 'Save changes' : 'Create project'}</Button>
-          <Button type="button" variant="ghost" onClick={() => (onCancel ? onCancel() : router.back())}>Cancel</Button>
+          {onCancel
+            ? <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+            : <Button asChild variant="ghost"><Link href={next ?? (slug ? `/projects/${slug}` : '/projects')}>Cancel</Link></Button>}
         </div>
       </form>
     </div>

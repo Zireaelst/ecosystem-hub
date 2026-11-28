@@ -1,13 +1,14 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { toast } from 'sonner'
+import { ConfirmButton } from '@/components/confirm-button'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect } from '@/components/ui/native-select'
+import { useActionToast } from '@/hooks/use-action-toast'
 import { initials } from '@/lib/utils'
 import { inviteMember, removeMember, revokeInvite, setMemberRole, transferOwnership } from '../_lib/actions'
 import { ASSIGNABLE_ROLES, PROJECT_ROLES, type ProjectRole } from '../_lib/rules'
@@ -30,16 +31,8 @@ export function TeamPanel({ projectId, members, invites, meId }: { projectId: st
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<Assignable>('writer')
-  const [pending, start] = useTransition()
+  const { pending, run } = useActionToast()
   const iAmOwner = members.some((m) => m.userId === meId && m.role === 'owner')
-  const run = (fn: () => Promise<{ ok: boolean; error?: string }>, msg: string, after?: () => void) =>
-    start(async () => {
-      const res = await fn()
-      if (!res.ok) return void toast.error(res.error ?? 'Something went wrong')
-      toast.success(msg)
-      after?.()
-      router.refresh()
-    })
 
   return (
     <div className="space-y-5">
@@ -61,12 +54,12 @@ export function TeamPanel({ projectId, members, invites, meId }: { projectId: st
             )}
             {iAmOwner && m.role !== 'owner' ? (
               <div className="flex basis-full pl-9">
-                <Button variant="ghost" size="sm" disabled={pending} onClick={() => confirm(`Make ${m.user.name} the owner? You stay on the team.`) && run(() => transferOwnership({ projectId, userId: m.userId }), 'Ownership transferred')}>Make owner</Button>
-                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" disabled={pending} onClick={() => confirm(`Remove ${m.user.name} from the team?`) && run(() => removeMember({ projectId, userId: m.userId }), 'Removed from the team')}>Remove</Button>
+                <ConfirmButton disabled={pending} message={`Make ${m.user.name} the owner? You stay on the team.`} onConfirm={() => run(() => transferOwnership({ projectId, userId: m.userId }), 'Ownership transferred')}>Make owner</ConfirmButton>
+                <ConfirmButton disabled={pending} message={`Remove ${m.user.name} from the team?`} onConfirm={() => run(() => removeMember({ projectId, userId: m.userId }), 'Removed from the team')}>Remove</ConfirmButton>
               </div>
             ) : m.userId === meId && m.role !== 'owner' ? (
               <div className="flex basis-full pl-9">
-                <Button variant="ghost" size="sm" disabled={pending} onClick={() => confirm('Leave this project?') && run(() => removeMember({ projectId, userId: meId }), 'You left the project', () => router.push('/projects'))}>Leave</Button>
+                <ConfirmButton disabled={pending} message="Leave this project?" onConfirm={() => run(() => removeMember({ projectId, userId: meId }), 'You left the project', () => router.push('/projects'))}>Leave</ConfirmButton>
               </div>
             ) : null}
           </li>

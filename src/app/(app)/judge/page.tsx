@@ -21,7 +21,7 @@ export default async function JudgeIndex() {
             const todo = open.filter((a) => !a.review?.submittedAt).length
             return (
               <li key={j.id}>
-                <LinkCard href={`/judge/${j.hackathonId}`} image={j.hackathon.event.coverUrl} title={j.hackathon.event.name} meta={todo ? `${todo} to review` : open.length ? 'All done' : 'Nothing assigned yet'} metaClassName={todo ? 'text-brand' : undefined} />
+                <LinkCard href={`/judge/${j.hackathonId}`} image={j.hackathon.event.coverUrl} title={j.hackathon.event.name} meta={todo ? `${todo} to review` : open.length ? 'All done' : j.assignments.length ? 'Judging closed' : 'Nothing assigned yet'} metaClassName={todo ? 'text-brand' : undefined} />
               </li>
             )
           })}

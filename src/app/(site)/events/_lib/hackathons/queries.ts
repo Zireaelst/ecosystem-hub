@@ -52,7 +52,8 @@ export async function listRegistrations(hackathonId: string, opts: { status: str
       take: pageSize + 1,
       include: { user: { select: { name: true, email: true } } },
     }),
-    prisma.participant.groupBy({ by: ['status'], where: { hackathonId }, _count: true }),
+    // Counts follow the search, so the tabs and the pager total match the rows.
+    prisma.participant.groupBy({ by: ['status'], where: { hackathonId, user: userSearchWhere(q) }, _count: true }),
   ])
   return {
     rows: rows.slice(0, pageSize),
@@ -192,6 +193,7 @@ export async function listJudgeHackathons(userId: string) {
       hackathon: { include: { event: { select: { name: true, coverUrl: true, startAt: true, timezone: true } } } },
       assignments: { where: { entry: { submission: { status: 'active' } } }, select: { review: { select: { submittedAt: true } }, entry: { select: { stage: { select: { judgingClosedAt: true } } } } } },
     },
+    orderBy: { hackathon: { event: { startAt: 'desc' } } },
   })
 }
 

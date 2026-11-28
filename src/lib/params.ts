@@ -23,3 +23,15 @@ export function sortParams<K extends string>(sp: { sort?: string | string[]; dir
   if (!key) return fallback
   return { key, dir: sp.dir === 'asc' ? 'asc' : 'desc' }
 }
+
+/** Link from a list row to its detail page, carrying the list's query (filter/search/page/sort) as `?from=`. */
+export function withFrom(href: string, params: Record<string, string | undefined>): string {
+  const qs = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1])).toString()
+  return qs ? `${href}?from=${encodeURIComponent(`?${qs}`)}` : href
+}
+
+/** Reads `?from=` on a detail page: only a query string (starts with `?`, max 500 chars), never a path - append it to the list's own path. */
+export function fromParam(v: Param): string {
+  const s = Array.isArray(v) ? v[0] : v
+  return s && s.startsWith('?') && s.length <= 500 ? s : ''
+}

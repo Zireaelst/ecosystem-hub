@@ -305,9 +305,9 @@ export const duplicateStage = action({ schema: z.object({ hackathonId: id, stage
 
 export const deleteStage = action({ schema: z.object({ hackathonId: id, stageId: id }), permission: 'user' }, async ({ hackathonId, stageId }, user) => {
   const h = await assertManage(hackathonId, user)
-  if (await prisma.stageEntry.count({ where: { stageId } })) throw new ActionError('Teams already submitted to this stage - it can’t be deleted')
   const stages = await prisma.hackathonStage.findMany({ where: { hackathonId }, orderBy: { order: 'asc' }, select: { id: true } })
   if (!stages.some((s) => s.id === stageId)) throw new ActionError('Stage not found')
+  if (await prisma.stageEntry.count({ where: { stageId } })) throw new ActionError('Teams already submitted to this stage - it can’t be deleted')
   await prisma.$transaction([
     prisma.hackathonStage.delete({ where: { id: stageId } }),
     ...stages.filter((s) => s.id !== stageId).map((s, i) => prisma.hackathonStage.update({ where: { id: s.id }, data: { order: i } })),
@@ -420,12 +420,18 @@ export const reviewRegistration = action(
     const from = approve ? ['pending', 'rejected'] : ['pending']
     const ps = await prisma.participant.findMany({ where: { id: { in: participantIds }, hackathonId, status: { in: from } }, include: { user: { select: { email: true } } } })
     if (!ps.length) throw new ActionError('Registration not found')
-    if (approve && h.maxParticipants != null) {
-      const left = h.maxParticipants - (await prisma.participant.count({ where: { hackathonId, status: 'active' } }))
-      if (ps.length > left) throw new ActionError(left > 0 ? `Only ${left} place${left === 1 ? '' : 's'} left - raise the participant limit or approve fewer` : 'The hackathon is full - raise the participant limit first')
-    }
     const status = approve ? 'active' : 'rejected'
-    await prisma.participant.updateMany({ where: { id: { in: ps.map((p) => p.id) }, status: { in: from } }, data: { status } })
+    // Capacity check + update in one serializable transaction: two organisers approving at once can't overfill.
+    await prisma.$transaction(async (tx) => {
+      if (approve && h.maxParticipants != null) {
+        const left = h.maxParticipants - (await tx.participant.count({ where: { hackathonId, status: 'active' } }))
+        if (ps.length > left) throw new ActionError(left > 0 ? `Only ${left} place${left === 1 ? '' : 's'} left - raise the participant limit or approve fewer` : 'The hackathon is full - raise the participant limit first')
+      }
+      await tx.participant.updateMany({ where: { id: { in: ps.map((p) => p.id) }, status: { in: from } }, data: { status } })
+    }, { isolationLevel: 'Serializable' }).catch((err) => {
+      if (err?.code === 'P2034') throw new ActionError('Someone else changed registrations at the same time - try again')
+      throw err
+    })
     await recordAudits(ps.map((p) => ({ actorId: user.id, action: approve ? 'hackathon.registration.approve' : 'hackathon.registration.reject', entityType: 'Participant', entityId: p.id, before: { status: p.status }, after: { status } })))
     if (approve) {
       const url = `${siteUrl()}/events/${h.event.slug}`

@@ -10,7 +10,7 @@ import { SectionHeading } from '@/components/section-heading'
 import { StageStateBadge } from '@/components/stage-state-badge'
 import { Button } from '@/components/ui/button'
 import { BUILDER_HUB_LINKS } from '@/lib/builder-hub'
-import { formatEventRange, formatShortDate } from '@/lib/dates'
+import { formatEventRange, formatShortDate, formatTime } from '@/lib/dates'
 import { readLinks } from '@/lib/link-schemas'
 import { cn } from '@/lib/utils'
 import { LeaveHackathonButton, WithdrawSubmissionButton } from './participant-buttons'
@@ -24,6 +24,7 @@ type Event = Omit<DbEvent, 'lumaUrl'> & { lumaUrl: string | null }
 /** The single next step for this viewer, as a button (or a sentence when there's none). */
 function nextStep(event: Event, h: PublicHackathon, signedIn: boolean, mine: Mine, now: Date): { href?: string; label: string } {
   const open = h.stages[pickOpenStage(h.stages, now, advancedStageIds(mine))]
+  if (!h.joined && h.registrationOpensAt && now < h.registrationOpensAt) return { label: `Registration opens ${formatEventRange(h.registrationOpensAt, null, h.timezone)}.` }
   if (!signedIn) return { href: `/sign-in?next=/events/${event.slug}/join`, label: 'Register for Hackathon' }
   if (h.joined) {
     if (open) {
@@ -60,7 +61,7 @@ export function HackathonView({ event, h, signedIn, mine, share, manage }: { eve
   const deadline = h.stages.find((s) => stageState(s, now) === 'open') ?? h.stages.find((s) => stageState(s, now) === 'upcoming')
   const facts = [
     ...(h.prizePool ? [[h.prizePool, 'prize pool']] : []),
-    ...(deadline ? [[formatShortDate(deadline.closesAt, h.timezone), h.stages.length > 1 ? `${deadline.name} closes` : 'submissions close']] : []),
+    ...(deadline ? [[formatShortDate(deadline.closesAt, h.timezone), `${h.stages.length > 1 ? `${deadline.name} closes` : 'submissions close'} ${formatTime(deadline.closesAt, h.timezone)}`]] : []),
     [teamSize(h), 'people per team'],
     ...(h.tracks.length ? [[h.tracks.length, h.tracks.length === 1 ? 'track' : 'tracks']] : []),
     [h.stages.length, h.stages.length === 1 ? 'round' : 'rounds'],
@@ -104,7 +105,7 @@ export function HackathonView({ event, h, signedIn, mine, share, manage }: { eve
           {facts.map(([n, label], i) => (
             <div key={label as string} className={cn('flex flex-col-reverse justify-end py-6', i % 2 === 1 && 'border-l border-line pl-6', i >= 2 && 'border-t border-line lg:border-t-0', i === 2 && 'lg:border-l lg:pl-6', i === 3 && 'lg:pl-6')}>
               <dt className="meta mt-1">{label}</dt>
-              <dd className="font-heading text-4xl font-medium tracking-[-0.03em] text-fg-heading tabular-nums">{n}</dd>
+              <dd className="min-w-0 font-heading text-4xl font-medium tracking-[-0.03em] break-words text-fg-heading tabular-nums">{n}</dd>
             </div>
           ))}
         </dl>
@@ -222,7 +223,7 @@ export function HackathonView({ event, h, signedIn, mine, share, manage }: { eve
             {h.prizePool && (
               <p className={cn('flex flex-col-reverse border-t border-line py-8', overall.length === 0 && 'border-b')}>
                 <span className="meta mt-2">total prize pool</span>
-                <span className="font-heading text-[clamp(3rem,7vw,6rem)] font-medium leading-none tracking-[-0.04em] text-fg-heading">{h.prizePool}</span>
+                <span className="min-w-0 font-heading text-[clamp(3rem,7vw,6rem)] font-medium leading-none tracking-[-0.04em] break-words text-fg-heading">{h.prizePool}</span>
               </p>
             )}
             {overall.length > 0 && <ul className="grid grid-cols-2 border-t border-line lg:grid-cols-4">
@@ -249,6 +250,7 @@ export function HackathonView({ event, h, signedIn, mine, share, manage }: { eve
                     <div>
                       <h3 className="text-xl">{s.name}</h3>
                       <p className="meta mt-2">{formatEventRange(s.opensAt, s.closesAt, h.timezone)}</p>
+                      <p className="meta mt-1">Closes {formatEventRange(s.closesAt, null, h.timezone)}</p>
                       <div className="mt-3"><StageStateBadge state={state} /></div>
                     </div>
                     <div className="min-w-0 space-y-5">

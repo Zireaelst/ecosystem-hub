@@ -9,7 +9,8 @@ export const campusOverview: OverviewSource[] = [
     show: (u) => can(u, 'campus.view'),
     load: async () => {
       const [students, coordinators] = await Promise.all([
-        prisma.user.count({ where: { universityMemberships: { some: { kind: 'student' } } } }),
+        // membership rows, like the list it links to (one row per university)
+        prisma.universityMembership.count({ where: { kind: 'student' } }),
         prisma.campusProfile.count({ where: { campusCoordinatorInterest: true } }),
       ])
       return {

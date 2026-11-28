@@ -35,7 +35,7 @@ export default async function CampusStudentsPage({ searchParams }: { searchParam
     ...(coordinator ? { user: { campusProfile: { is: { campusCoordinatorInterest: true } } } } : {}),
     ...(q ? { OR: [{ user: { name: { contains: q, mode: 'insensitive' } } }, { user: { email: { contains: q, mode: 'insensitive' } } }, { university: { name: { contains: q, mode: 'insensitive' } } }] } : {}),
   }
-  const [rows, uni] = await Promise.all([
+  const [rows, total, uni] = await Promise.all([
     prisma.universityMembership.findMany({
       where,
       orderBy: [{ createdAt: 'desc' }, { userId: 'asc' }],
@@ -48,6 +48,7 @@ export default async function CampusStudentsPage({ searchParams }: { searchParam
         user: { select: { name: true, email: true, country: true, telegramAccount: true, campusProfile: { select: { trackInterests: true, campusCoordinatorInterest: true } } } },
       },
     }),
+    prisma.universityMembership.count({ where }),
     university ? prisma.organization.findUnique({ where: { id: university }, select: { name: true } }) : null,
   ])
   const list = rows.slice(0, PAGE_SIZE)
@@ -71,7 +72,7 @@ export default async function CampusStudentsPage({ searchParams }: { searchParam
       </div>
       <DataTable
         id="admin-campus-students"
-        empty="Nobody yet."
+        empty={list.length === 0 && page > 1 ? 'Nothing on this page.' : 'Nobody yet.'}
         columns={[
           { key: 'name', label: 'Name', hideable: false },
           { key: 'email', label: 'Email' },
@@ -104,7 +105,7 @@ export default async function CampusStudentsPage({ searchParams }: { searchParam
           },
         }))}
       />
-      <Pager page={page} hasMore={rows.length > PAGE_SIZE} params={params} />
+      <Pager page={page} hasMore={rows.length > PAGE_SIZE} params={params} total={total} pageSize={PAGE_SIZE} empty={list.length === 0} />
     </>
   )
 }

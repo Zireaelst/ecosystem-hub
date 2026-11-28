@@ -11,21 +11,22 @@ import { formatEventRange, formatUtc } from '@/lib/dates'
 import { prisma } from '@/lib/db'
 import { canManageEvents } from '@/app/(site)/events/_lib/access'
 import { BLOCKS_PUBLISH_MESSAGE, blocksPublish } from '@/app/(site)/events/_lib/portal'
-import { requireUser } from '@/lib/guards'
+import { denyAccess, denyContext, requireUser } from '@/lib/guards'
+import { fromParam } from '@/lib/params'
 import { can } from '@/lib/permissions'
 import { EventActions } from '../_components/event-actions'
 import { HackathonButton } from '../_components/hackathon-button'
 
 export const metadata: Metadata = { title: 'Event' }
 
-export default async function AdminEventPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function AdminEventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string | string[] }> }) {
   const user = await requireUser()
-  if (!canManageEvents(user)) notFound()
+  if (!canManageEvents(user)) denyAccess(user, await denyContext())
   const event = await prisma.event.findUnique({ where: { id: (await params).id }, include: { hackathon: { select: { id: true, status: true } } } })
   if (!event) notFound()
   return (
     <>
-      <BackLink href="/admin/events">Events
+      <BackLink href={`/admin/events${fromParam((await searchParams).from)}`}>Events
       </BackLink>
       <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
         <EventCover src={event.coverUrl} className="max-w-[280px]" />

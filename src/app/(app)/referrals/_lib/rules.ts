@@ -57,3 +57,6 @@ export function referralStats(rows: StatRow[], now: Date, months = 12): Referral
     .sort((a, b) => b.count - a.count || a.referrerId.localeCompare(b.referrerId))
   return { total: rows.length, perMonth, perReferrer }
 }
+
+/** Referrers listed by name on group stats; the rest show as "+K more". */
+export const TOP_REFERRERS = 20

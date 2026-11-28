@@ -50,6 +50,7 @@ const TONE = { pending: 'text-fg-muted', draft: 'text-info', done: 'text-success
 const STATE_LABEL = { pending: 'Assigned', draft: 'Draft', done: 'Reviewed', conflict: 'Conflict' } as const
 
 /** Submissions × judges: who reviews what, why not, and (random stages) manual changes. */
+// ponytail: a raw <table> on purpose - a judge × entry grid (columns = judges), not a list DataTable can sort or hide.
 export function AssignmentMatrix({ hackathonId, judges, rows, manual }: { hackathonId: string; judges: { id: string; label: string }[]; rows: MatrixRow[]; manual: boolean }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-line">

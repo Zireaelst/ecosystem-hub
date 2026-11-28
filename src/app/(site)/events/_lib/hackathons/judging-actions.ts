@@ -244,7 +244,7 @@ export const setAward = action({ schema: z.object({ hackathonId: id, prizeId: id
 
 export const setResultsPublished = action({ schema: z.object({ hackathonId: id, published: z.boolean() }), permission: 'user' }, async ({ hackathonId, published }, user) => {
   const h = await assertManage(hackathonId, user)
-  if (published && !(await prisma.award.count({ where: { prize: { hackathonId } } }))) throw new ActionError('Award at least one prize first')
+  if (published && !(await prisma.award.count({ where: { prize: { hackathonId }, submission: { status: 'active' } } }))) throw new ActionError('Award at least one prize first')
   await prisma.hackathon.update({ where: { id: hackathonId }, data: { resultsPublishedAt: published ? new Date() : null } })
   await recordAudit({ actorId: user.id, action: published ? 'hackathon.results.publish' : 'hackathon.results.unpublish', entityType: 'Hackathon', entityId: hackathonId })
   revalidatePath(`/manage/hackathons/${hackathonId}`, 'layout')

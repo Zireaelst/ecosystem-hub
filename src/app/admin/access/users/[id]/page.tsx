@@ -5,13 +5,14 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Badge } from '@/components/ui/badge'
 import { prisma } from '@/lib/db'
 import { requireSuperAdmin } from '@/lib/guards'
+import { fromParam } from '@/lib/params'
 import { isPermission } from '@/lib/permissions'
 import { isEnvSuperAdmin } from '@/lib/session'
 import { ResetSecondFactorButton, SuperAdminSwitch, UserGrantsForm, UserRolesForm } from '../../_components/user-access-forms'
 
 export const metadata: Metadata = { title: 'User access' }
 
-export default async function UserAccessPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function UserAccessPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string | string[] }> }) {
   const actor = await requireSuperAdmin()
   const { id } = await params
   const [user, roles] = await Promise.all([
@@ -37,7 +38,7 @@ export default async function UserAccessPage({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <BackLink href="/admin/access">Access
+      <BackLink href={`/admin/access${fromParam((await searchParams).from)}`}>Access
       </BackLink>
       <PageHeader title={user.name} description={user.email} />
 

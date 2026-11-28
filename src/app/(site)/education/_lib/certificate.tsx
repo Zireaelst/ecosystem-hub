@@ -101,7 +101,7 @@ function CertificatePdf({ cert, qr, details }: { cert: Cert; qr: string; details
           </View>
           <View style={s.col}>
             <Text style={s.label}>ISSUED BY</Text>
-            <Text style={s.value}>TEAM1 ECOSYSTEM HUB</Text>
+            <Text style={s.value}>team1 Ecosystem Hub</Text>
           </View>
           <View style={s.col}>
             <Text style={s.label}>CERTIFICATE ID</Text>

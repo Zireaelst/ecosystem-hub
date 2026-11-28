@@ -1,12 +1,13 @@
 'use client'
 
-import { useMemo, useState, useTransition } from 'react'
+import { useEffect, useMemo, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { importEvent } from '@/app/(site)/events/_lib/actions'
 import type { PortalEvent } from '@/app/(site)/events/_lib/portal'
 import { EventCover } from '@/components/event-cover'
+import { loadImportablePortalEvents } from '../_lib/actions'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
@@ -14,10 +15,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
-/** `portalEvents` null = not a team1 member: no "team1 events" tab. */
-export function ImportEventDialog({ portalEvents, portalError, importedIds }: { portalEvents: PortalEvent[] | null; portalError: string | null; importedIds: string[] }) {
+type Portal = { events: PortalEvent[] | null; error: string | null; importedIds: string[] }
+
+/** `member` false = not a team1 member: no "team1 events" tab. The tab's events load when the dialog opens. */
+export function ImportEventDialog({ member }: { member: boolean }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
+  const [portal, setPortal] = useState<Portal | null>(null)
   const [url, setUrl] = useState('')
   const [q, setQ] = useState('')
   const [busy, setBusy] = useState<string | null>(null)
@@ -35,8 +39,17 @@ export function ImportEventDialog({ portalEvents, portalError, importedIds }: { 
     })
   }
 
-  const imported = useMemo(() => new Set(importedIds), [importedIds])
-  const filtered = (portalEvents ?? []).filter((e) => {
+  useEffect(() => {
+    if (!open || !member || portal) return
+    let live = true
+    loadImportablePortalEvents({}).then((res) => {
+      if (live) setPortal(res.ok ? res.data : { events: [], error: res.error, importedIds: [] })
+    })
+    return () => { live = false }
+  }, [open, member, portal])
+
+  const imported = useMemo(() => new Set(portal?.importedIds), [portal])
+  const filtered = (portal?.events ?? []).filter((e) => {
     const t = q.trim().toLowerCase()
     return !t || [e.name, e.location.city, e.chapter?.name].some((v) => v?.toLowerCase().includes(t))
   })
@@ -61,7 +74,7 @@ export function ImportEventDialog({ portalEvents, portalError, importedIds }: { 
           <DialogTitle>Add an event</DialogTitle>
           <DialogDescription>Details, date and cover stay in sync with where the event came from: Luma, or the member portal for team1 events.</DialogDescription>
         </DialogHeader>
-        {portalEvents === null ? (
+        {!member || portal?.events === null ? (
           linkForm
         ) : (
           <Tabs defaultValue="link" className="min-h-0 min-w-0">
@@ -73,8 +86,10 @@ export function ImportEventDialog({ portalEvents, portalError, importedIds }: { 
               {linkForm}
             </TabsContent>
             <TabsContent value="portal" className="min-h-0">
-              {portalError ? (
-                <p className="pt-4 text-sm text-destructive">Couldn&apos;t load the member portal: {portalError}</p>
+              {!portal ? (
+                <p className="flex items-center gap-2 pt-4 text-sm text-fg-muted"><Loader2 className="size-4 animate-spin" aria-hidden /> Loading team1 events…</p>
+              ) : portal.error ? (
+                <p className="pt-4 text-sm text-destructive">Couldn&apos;t load the member portal: {portal.error}</p>
               ) : (
                 <div className="space-y-3 pt-4">
                   <div className="relative">

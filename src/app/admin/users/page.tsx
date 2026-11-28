@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { prisma } from '@/lib/db'
 import { requirePermission } from '@/lib/guards'
 import { pageParam, sortParams, textParam } from '@/lib/params'
+import { isEnvSuperAdmin } from '@/lib/session'
 import { userSearchWhere } from '@/lib/user-search'
 
 export const metadata: Metadata = { title: 'Users' }
@@ -20,13 +21,17 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const q = textParam(sp.q)
   const page = pageParam(sp.page)
   const sort = sortParams(sp, SORTS, { key: 'createdAt', dir: 'desc' })
-  const rows = await prisma.user.findMany({
-    where: userSearchWhere(q),
-    orderBy: [{ [sort.key]: sort.dir }, { id: 'asc' }],
-    skip: (page - 1) * PAGE_SIZE,
-    take: PAGE_SIZE + 1,
-    select: { id: true, name: true, email: true, createdAt: true, isSuperAdmin: true, roles: { select: { role: { select: { label: true } } } } },
-  })
+  const where = userSearchWhere(q)
+  const [rows, total] = await Promise.all([
+    prisma.user.findMany({
+      where,
+      orderBy: [{ [sort.key]: sort.dir }, { id: 'asc' }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE + 1,
+      select: { id: true, name: true, email: true, emailVerified: true, createdAt: true, isSuperAdmin: true, roles: { select: { role: { select: { label: true } } } } },
+    }),
+    prisma.user.count({ where }),
+  ])
   const users = rows.slice(0, PAGE_SIZE)
   return (
     <>
@@ -35,7 +40,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <DataTable
         id="admin-users"
         sort={sort}
-        empty="No users found."
+        empty={users.length === 0 && page > 1 ? 'Nothing on this page.' : 'No users found.'}
         columns={[
           { key: 'name', label: 'Name', sortable: true, hideable: false },
           { key: 'email', label: 'Email', sortable: true },
@@ -50,14 +55,14 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             createdAt: u.createdAt.toISOString().slice(0, 10),
             roles: (
               <span className="space-x-1">
-                {u.isSuperAdmin && <Badge>Super admin</Badge>}
+                {(u.isSuperAdmin || (u.emailVerified && isEnvSuperAdmin(u.email))) && <Badge>Super admin{u.isSuperAdmin ? '' : ' (env)'}</Badge>}
                 {u.roles.map((r) => <Badge key={r.role.label} variant="secondary">{r.role.label}</Badge>)}
               </span>
             ),
           },
         }))}
       />
-      <Pager page={page} hasMore={rows.length > PAGE_SIZE} params={{ q, sort: sort.key, dir: sort.dir }} />
+      <Pager page={page} hasMore={rows.length > PAGE_SIZE} params={{ q, sort: sort.key, dir: sort.dir }} total={total} pageSize={PAGE_SIZE} empty={users.length === 0} />
     </>
   )
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { listListingsForReview, REVIEW_FILTERS, REVIEW_SORTS, type ReviewFilter } from '@/app/(site)/tooling/_lib/queries'
+import { listListingsForReview, REVIEW_FILTERS, REVIEW_PAGE_SIZE, REVIEW_SORTS, type ReviewFilter } from '@/app/(site)/tooling/_lib/queries'
 import { approveProblem, currentRejection } from '@/app/(site)/tooling/_lib/rules'
 import { DataTable } from '@/components/data-table'
 import { FilterChip } from '@/components/filter-chip'
@@ -9,7 +9,7 @@ import { Pager } from '@/components/layout/pager'
 import { SearchForm } from '@/components/layout/search-form'
 import { StatusPill } from '@/components/status-pill'
 import { requirePermission } from '@/lib/guards'
-import { pageParam, sortParams, textParam } from '@/lib/params'
+import { pageParam, sortParams, textParam, withFrom } from '@/lib/params'
 
 export const metadata: Metadata = { title: 'Tooling' }
 
@@ -44,7 +44,9 @@ export default async function ToolingAdminPage({ searchParams }: { searchParams:
   const filter = filterParam(sp.status)
   const page = pageParam(sp.page)
   const sort = sortParams(sp, REVIEW_SORTS, { key: 'updated', dir: 'desc' })
-  const { rows, hasMore } = await listListingsForReview({ q, filter, page, sort })
+  const { rows, hasMore, total } = await listListingsForReview({ q, filter, page, sort })
+  const params = { q, status: filter === 'all' ? undefined : filter, sort: sort.key, dir: sort.dir }
+  const listParams = { q, status: params.status, ...(sp.sort ? { sort: sort.key, dir: sort.dir } : {}), page: page > 1 ? String(page) : undefined }
   const href = (f: ReviewFilter) => {
     const p = new URLSearchParams()
     if (q) p.set('q', q)
@@ -64,7 +66,7 @@ export default async function ToolingAdminPage({ searchParams }: { searchParams:
       <DataTable
         id="admin-tooling"
         sort={sort}
-        empty={q || filter !== 'all' ? 'No listings found.' : 'No submissions yet.'}
+        empty={rows.length === 0 && page > 1 ? 'Nothing on this page.' : q || filter !== 'all' ? 'No listings found.' : 'No submissions yet.'}
         columns={[
           { key: 'name', label: 'Project', sortable: true, hideable: false },
           { key: 'status', label: 'Status' },
@@ -76,7 +78,7 @@ export default async function ToolingAdminPage({ searchParams }: { searchParams:
         rows={rows.map((r) => ({
           id: r.id,
           cells: {
-            name: <Link href={`/admin/tooling/${r.id}`} className="text-fg-heading hover:underline">{r.project.currentVersion?.name ?? r.project.slug}</Link>,
+            name: <Link href={withFrom(`/admin/tooling/${r.id}`, listParams)} className="text-fg-heading hover:underline">{r.project.currentVersion?.name ?? r.project.slug}</Link>,
             status: <Status r={r} />,
             submittedBy: r.submittedBy ?? '-',
             submitted: day(r.submittedAt),
@@ -85,7 +87,7 @@ export default async function ToolingAdminPage({ searchParams }: { searchParams:
           },
         }))}
       />
-      <Pager page={page} hasMore={hasMore} params={{ q, status: filter === 'all' ? undefined : filter, sort: sort.key, dir: sort.dir }} />
+      <Pager page={page} hasMore={hasMore} params={params} total={total} pageSize={REVIEW_PAGE_SIZE} empty={rows.length === 0} />
     </>
   )
 }

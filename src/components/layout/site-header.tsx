@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Logo } from './logo'
 import { ThemeToggle } from './theme-toggle'
 import { MobileNav } from './mobile-nav'
+import { SignInLink } from './sign-in-link'
 import { UserMenu, type UserMenuUser } from './user-menu'
 
 /** What the account menu shows for `user`. */
@@ -41,9 +42,9 @@ async function Account() {
 function GuestLinks() {
   return (
     <>
-      <Link href="/sign-in" className="hidden h-10 items-center px-2 text-sm text-fg-muted transition-colors hover:text-fg-heading sm:flex">Sign in</Link>
+      <SignInLink className="hidden h-10 items-center px-2 text-sm text-fg-muted transition-colors hover:text-fg-heading sm:flex">Sign in</SignInLink>
       <Button asChild size="sm" className="h-10 px-4">
-        <Link href="/sign-in">Join</Link>
+        <SignInLink>Join</SignInLink>
       </Button>
     </>
   )

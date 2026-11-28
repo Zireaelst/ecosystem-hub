@@ -95,8 +95,9 @@ const reviewOrder = ({ key, dir }: ReviewSort) =>
   : { updatedAt: dir }
 
 export async function listListingsForReview({ q, filter, page, sort }: { q?: string; filter: ReviewFilter; page: number; sort: ReviewSort }) {
-  const rows = await prisma.toolingListing.findMany({
-    where: { AND: [reviewFilterWhere[filter], q ? { project: { currentVersion: { name: { contains: q, mode: 'insensitive' } } } } : {}] },
+  const where = { AND: [reviewFilterWhere[filter], q ? { project: { currentVersion: { name: { contains: q, mode: 'insensitive' as const } } } } : {}] }
+  const [rows, total] = await Promise.all([prisma.toolingListing.findMany({
+    where,
     orderBy: [reviewOrder(sort), { id: 'asc' }],
     skip: (page - 1) * REVIEW_PAGE_SIZE,
     take: REVIEW_PAGE_SIZE + 1,
@@ -105,7 +106,7 @@ export async function listListingsForReview({ q, filter, page, sort }: { q?: str
       approvedVersion: ref,
       pendingVersion: ref,
     },
-  })
+  }), prisma.toolingListing.count({ where })])
   const pageRows = rows.slice(0, REVIEW_PAGE_SIZE)
   // Who submitted last: names only, no emails (reviewers only).
   const ids = [...new Set(pageRows.flatMap((r) => (r.submittedById ? [r.submittedById] : [])))]
@@ -114,6 +115,7 @@ export async function listListingsForReview({ q, filter, page, sort }: { q?: str
   return {
     rows: pageRows.map((r) => ({ ...r, newer: newerVersion(r, r.project.versions[0] ?? null), submittedBy: r.submittedById ? names.get(r.submittedById) ?? 'a deleted user' : null })),
     hasMore: rows.length > REVIEW_PAGE_SIZE,
+    total,
   }
 }
 

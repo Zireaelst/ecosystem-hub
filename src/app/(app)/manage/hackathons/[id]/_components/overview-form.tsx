@@ -53,7 +53,16 @@ export function OverviewForm({ hackathonId, initial }: { hackathonId: string; in
       <MarkdownField id="about" label="About" hint="Starts as the Luma description." value={v.aboutMd} onChange={(t) => setV((p) => ({ ...p, aboutMd: t }))} rows={12} maxLength={30_000} />
       <MarkdownField id="rules" label="Rules" value={v.rulesMd} onChange={(t) => setV((p) => ({ ...p, rulesMd: t }))} rows={6} maxLength={30_000} placeholder="Eligibility, what counts as original work, code of conduct…" />
       <Field id="tz" label="Timezone" hint="All times of this hackathon (registration, stages) are entered in this zone and shown in it publicly. Stored as UTC.">
-        <TimeZoneSelect id="tz" value={tz} onChange={setTz} />
+        <TimeZoneSelect
+          id="tz"
+          value={tz}
+          onChange={(next) => {
+            // Keep the registration instants (like the stored stage times) - only their wall-clock display moves.
+            const move = (wall: string) => utcToZoned(toUtcIso(wall, tz), next)
+            setV((p) => ({ ...p, registrationOpensAt: move(p.registrationOpensAt), registrationClosesAt: move(p.registrationClosesAt) }))
+            setTz(next)
+          }}
+        />
       </Field>
       <div className="grid gap-6 sm:grid-cols-2">
         <Field id="opens" label="Registration opens"><DateTimeInput id="opens" value={v.registrationOpensAt} onChange={(w) => setV((p) => ({ ...p, registrationOpensAt: w }))} timeZone={tz} /></Field>

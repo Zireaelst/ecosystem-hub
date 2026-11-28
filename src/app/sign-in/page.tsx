@@ -6,6 +6,7 @@ import { enabledSocialProviders, turnstileSiteKey } from '@/lib/auth'
 import { prisma } from '@/lib/db'
 import { reportRejectedNext } from '@/lib/guards'
 import { hasCompleteBasicProfile } from '@/lib/profile'
+import { textParam } from '@/lib/params'
 import { safeNext } from '@/lib/safe-next'
 import { getAuthState } from '@/lib/session'
 import { Logo } from '@/components/layout/logo'
@@ -21,8 +22,8 @@ const AUDIENCES = [
   { icon: Sparkles, title: 'Just curious', body: 'Meetups and events near you - no code needed.' },
 ]
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const rawNext = (await searchParams).next
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const rawNext = textParam((await searchParams).next, 2000)
   await reportRejectedNext(rawNext)
   const next = safeNext(rawNext)
   const state = await getAuthState()

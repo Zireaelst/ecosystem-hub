@@ -33,7 +33,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       const r = e && ranked.find((x) => x.entryId === e.id)
       return [e?.projectVersion.number ?? '', r?.mean ?? '', r?.rank ?? '', e ? (e.advancedAt ? 'yes' : 'no') : '']
     })
-    const awards = h.prizes.flatMap((p) => p.awards.filter((a) => a.submissionId === sub.id).map((a) => (p.placementTo ? `${p.title} (${placeTitle(a.placement)})` : p.title))).join('; ')
+    // An award on a disqualified submission isn't a result (it can only be cleared).
+    const awards = sub.status !== 'active' ? '' : h.prizes.flatMap((p) => p.awards.filter((a) => a.submissionId === sub.id).map((a) => (p.placementTo ? `${p.title} (${placeTitle(a.placement)})` : p.title))).join('; ')
     return [
       sub.project.currentVersion?.name,
       sub.status,

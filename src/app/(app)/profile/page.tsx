@@ -14,6 +14,7 @@ import { emptyUniversityEntry, type UniversityEntry, type UniversityKind } from 
 import { getPortalProfile } from '@/lib/member-portal'
 import { getOrgOptions, type OrgOptions } from '@/lib/organizations'
 import { hasCompleteBasicProfile, type ProfileFormValues } from '@/lib/profile'
+import { textParam } from '@/lib/params'
 import { safeNext } from '@/lib/safe-next'
 import { getUserGroups } from '@/lib/user-groups'
 import { ProfileForm } from './_components/profile-form'
@@ -39,9 +40,9 @@ function formValues(u: User & { universityMemberships: UniversityMembership[]; c
   }
 }
 
-export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
   const user = await requireUser()
-  const nextParam = (await searchParams).next
+  const nextParam = textParam((await searchParams).next, 2000)
   await reportRejectedNext(nextParam)
   const userP = prisma.user.findUniqueOrThrow({ where: { id: user.id }, include: { universityMemberships: { orderBy: { createdAt: 'asc' } }, campusProfile: true } })
   const [u, orgs, profile, { groups }] = await Promise.all([

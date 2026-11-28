@@ -24,20 +24,3 @@ export function hackathonMoment(stages: Stage[], resultsPublishedAt: Date | null
 const ORDER = { open: 0, upcoming: 1, judging: 2, results: 3, closed: 4 }
 /** Open submissions first, then upcoming, judging, results - soonest date first within each. */
 export const byUrgency = (a: HackathonMoment, b: HackathonMoment) => ORDER[a.state] - ORDER[b.state] || (a.at?.getTime() ?? 0) - (b.at?.getTime() ?? 0)
-
-/**
- * One line that nudges the team to keep the project fresh, or null when it looks well kept.
- * `daysSinceUpdate` = days since the current version was last edited.
- */
-export function projectNudge(p: { daysSinceUpdate: number; maturity: string | null; nextMilestone: { title: string; targetDate: string } | null; missing: number }): string | null {
-  if (p.maturity === 'archived') return null
-  if (!p.maturity) return 'Set the project stage'
-  if (p.missing > 0) return `${p.missing} ${p.missing === 1 ? 'field' : 'fields'} missing before you can submit`
-  if (p.daysSinceUpdate >= 60) return `No updates in ${p.daysSinceUpdate} days - still current?`
-  if (!p.nextMilestone) return 'Add a milestone to show where it is heading'
-  return null
-}
-
-/** Active projects first, archived (stage) last - most recently updated first within each. */
-export const byActivity = (a: { maturity: string | null; updatedAt: Date }, b: { maturity: string | null; updatedAt: Date }) =>
-  Number(a.maturity === 'archived') - Number(b.maturity === 'archived') || b.updatedAt.getTime() - a.updatedAt.getTime()

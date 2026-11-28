@@ -10,7 +10,7 @@ import { normalizeOrgName } from '@/lib/campus'
 import { countryName } from '@/lib/countries'
 import { prisma } from '@/lib/db'
 import { requirePermission } from '@/lib/guards'
-import { pageParam, textParam } from '@/lib/params'
+import { pageParam, textParam, withFrom } from '@/lib/params'
 import { FilterChip } from '@/components/filter-chip'
 
 export const metadata: Metadata = { title: 'Universities & clubs' }
@@ -30,14 +30,18 @@ export default async function CampusOrganizationsPage({ searchParams }: { search
     ...(view === 'review' ? { verified: false, hidden: false } : view === 'hidden' ? { hidden: true } : { type: view, hidden: false }),
     ...(q ? { OR: [{ name: { contains: q, mode: 'insensitive' } }, { normalizedAliases: { has: normalizeOrgName(q) } }] } : {}),
   }
-  const rows = await prisma.organization.findMany({
-    where,
-    orderBy: [{ name: 'asc' }, { id: 'asc' }],
-    skip: (page - 1) * PAGE_SIZE,
-    take: PAGE_SIZE + 1,
-    select: { id: true, type: true, name: true, country: true, rorId: true, verified: true, createdAt: true, parent: { select: { name: true } }, _count: { select: { members: true, clubMembers: true } } },
-  })
+  const [rows, total] = await Promise.all([
+    prisma.organization.findMany({
+      where,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE + 1,
+      select: { id: true, type: true, name: true, country: true, rorId: true, verified: true, createdAt: true, parent: { select: { name: true } }, _count: { select: { members: true, clubMembers: true } } },
+    }),
+    prisma.organization.count({ where }),
+  ])
   const list = rows.slice(0, PAGE_SIZE)
+  const listParams = { q, view, page: page > 1 ? String(page) : undefined }
   return (
     <>
       <PageHeader title="Universities & clubs" description="Universities and clubs builders use. Universities come from the university list when picked; builders add missing ones and clubs - check those under To review." />
@@ -49,7 +53,7 @@ export default async function CampusOrganizationsPage({ searchParams }: { search
       </div>
       <DataTable
         id="admin-campus-orgs"
-        empty="Nothing here."
+        empty={list.length === 0 && page > 1 ? 'Nothing on this page.' : 'Nothing here.'}
         columns={[
           { key: 'name', label: 'Name', hideable: false },
           { key: 'type', label: 'Type' },
@@ -61,7 +65,7 @@ export default async function CampusOrganizationsPage({ searchParams }: { search
         rows={list.map((o) => ({
           id: o.id,
           cells: {
-            name: <Link href={`/admin/campus/organizations/${o.id}`} className="text-fg-heading hover:underline">{o.name}{o.parent && <span className="text-fg-muted"> · {o.parent.name}</span>}</Link>,
+            name: <Link href={withFrom(`/admin/campus/organizations/${o.id}`, listParams)} className="text-fg-heading hover:underline">{o.name}{o.parent && <span className="text-fg-muted"> · {o.parent.name}</span>}</Link>,
             type: o.type === 'university' ? 'University' : 'Club',
             country: countryName(o.country) ?? '',
             source: o.rorId ? <StatusPill tone="info">University list</StatusPill> : o.verified ? <StatusPill tone="success">Verified</StatusPill> : <StatusPill tone="warning">Added by a builder</StatusPill>,
@@ -70,7 +74,7 @@ export default async function CampusOrganizationsPage({ searchParams }: { search
           },
         }))}
       />
-      <Pager page={page} hasMore={rows.length > PAGE_SIZE} params={{ q, view }} />
+      <Pager page={page} hasMore={rows.length > PAGE_SIZE} params={{ q, view }} total={total} pageSize={PAGE_SIZE} empty={list.length === 0} />
     </>
   )
 }

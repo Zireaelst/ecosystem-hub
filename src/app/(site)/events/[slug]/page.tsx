@@ -18,11 +18,13 @@ import { getPublicEvent } from '../_lib/queries'
 type Props = { params: Promise<{ slug: string }> }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const event = await getPublicEvent((await params).slug)
+  const [event, user] = await Promise.all([params.then((p) => getPublicEvent(p.slug)), getCurrentUser()])
   if (!event) return {}
+  // Same arguments as the page, so the cache()d hackathon query runs once per request.
+  const hackathon = await getPublicHackathon(event.id, user?.id ?? null)
   return {
     title: event.name,
-    description: (!blocksPublish(event) && plainText(event.descriptionMd ?? '')) || `${event.name} - a team1 event for builders in the Avalanche ecosystem.`,
+    description: hackathon?.tagline || (!blocksPublish(event) && plainText(event.descriptionMd ?? '')) || `${event.name} - a team1 event for builders in the Avalanche ecosystem.`,
     ...canonical(`/events/${event.slug}`, event.coverUrl ? { images: [event.coverUrl] } : undefined),
     ...(event.visibility === 'link' && { robots: { index: false } }),
   }

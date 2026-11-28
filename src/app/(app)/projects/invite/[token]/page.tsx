@@ -16,7 +16,7 @@ const MAX_AVATARS = 5
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const user = await requireUser()
   const { token } = await params
-  const invite = await prisma.projectInvite.findUnique({
+  const inviteP = prisma.projectInvite.findUnique({
     where: { tokenHash: crypto.createHash('sha256').update(token).digest('hex') },
     include: {
       project: {
@@ -28,6 +28,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       invitedBy: { select: { name: true } },
     },
   })
+  const [invite, me] = await Promise.all([inviteP, prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { emailVerified: true } })])
   const usable = invite && !invite.revokedAt && !invite.acceptedAt && invite.expiresAt > new Date()
   if (!usable) {
     return (
@@ -83,10 +84,14 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
             <p className="text-left text-sm text-fg-muted">{teamLine}</p>
           </div>
 
-          {invite.email !== user.email.toLowerCase() && (
-            <p className="mt-6 rounded-lg border border-warning/40 bg-warning/10 p-3 text-left text-sm">This invite is for {invite.email}. You&apos;re signed in as {user.email}.</p>
+          {/* Same check as acceptInvite: only the invited, verified email can join. */}
+          {invite.email !== user.email.toLowerCase() || !me.emailVerified ? (
+            <p className="mt-6 rounded-lg border border-warning/40 bg-warning/10 p-3 text-left text-sm">
+              This invite is for {invite.email}. {invite.email === user.email.toLowerCase() ? 'Your email isn’t verified yet.' : <>You&apos;re signed in as {user.email}.</>} Sign out and sign in with {invite.email} (an email code verifies it), then open this link again.
+            </p>
+          ) : (
+            <div className="mt-6 [&>button]:w-full"><AcceptInvite token={token} /></div>
           )}
-          <div className="mt-6 [&>button]:w-full"><AcceptInvite token={token} /></div>
           <p className="meta mt-3">Invite valid until {invite.expiresAt.toISOString().slice(0, 10)}</p>
         </div>
       </section>
