@@ -1,6 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { formatEventDate, formatEventRange } from '@/lib/dates'
+import { formatEventDate, formatEventRange, formatTime } from '@/lib/dates'
 
 const ist = 'Asia/Kolkata'
 
@@ -30,4 +30,8 @@ test('formatRelative: largest whole unit, past and future', async () => {
   assert.equal(formatRelative(new Date('2026-10-09T14:30:00Z'), now), 'in 2 hours')
   assert.equal(formatRelative(new Date('2026-10-08T12:00:00Z'), now), 'yesterday')
   assert.equal(formatRelative(new Date('2026-10-09T11:59:30Z'), now), 'just now')
+})
+
+test('formatTime shows the time with the zone', () => {
+  assert.equal(formatTime(new Date('2026-10-08T05:30:00Z'), ist), '11:00 AM GMT+5:30')
 })

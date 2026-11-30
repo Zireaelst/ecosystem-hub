@@ -1,11 +1,10 @@
 import type { LumaEventData } from './luma'
+import { PORTAL_URL } from '@/lib/portal-url'
 
 // Member portal API. The list feeds the admin "team1 events" picker (with the key
 // and include=private it also lists private events, no address); an event picked there is fetched (import + refresh) from the key-only
 // `GET /api/v1/events/{id}/full` (scope `events:read:all`), not from Luma.
 // No server-only import: the worker (events-refresh job) uses this via sync.ts.
-
-const PORTAL_URL = (process.env.MEMBER_PORTAL_URL || 'https://members.team1.network').replace(/\/$/, '')
 
 export type PortalEvent = {
   id: string

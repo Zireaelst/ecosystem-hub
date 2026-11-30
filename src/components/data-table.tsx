@@ -28,9 +28,14 @@ export type DataTableRow = {
   /** Sort values per column; falls back to the cell when it's a string or number. */
   sort?: Record<string, string | number | null | undefined>
   className?: string
+  /** Names the row for its selection checkbox ("Select <label>"). */
+  label?: string
 }
 
 type Dir = 'asc' | 'desc'
+
+/** Pads the 16px checkbox to a 44 x 40px touch target without moving the layout (the click stays on the checkbox, so shift-click works). 40px tall so neighbouring rows don't overlap. */
+const HIT = "relative after:absolute after:-inset-x-3.5 after:-inset-y-3 after:content-['']"
 type Layout = { widths?: Record<string, number>; visible?: Record<string, boolean> }
 
 // Per-viewer layout (column widths + shown/hidden overrides) in localStorage, keyed by the table's `id`.
@@ -53,14 +58,19 @@ const parse = (raw: string | null): Layout => { try { return raw ? JSON.parse(ra
  * via `?sort=&dir=` for paginated tables (the page maps the key to an orderBy).
  * Pass `selection` to get row checkboxes (select all / clear, shift-click for a range) and an
  * action bar that renders `selection.actions(ids, clear)` while rows are selected.
+ * A count ("12 projects") sits above the table: `total` for paginated tables (all pages), else the rows given.
  */
-export function DataTable({ id, columns, rows, empty = 'Nothing here yet.', sort: serverSort, selection }: {
+export function DataTable({ id, columns, rows, empty = 'Nothing here yet.', sort: serverSort, selection, total, noun = ['entry', 'entries'] }: {
   id: string
   columns: DataTableColumn[]
   rows: DataTableRow[]
   empty?: React.ReactNode
   sort?: { key: string | null; dir: Dir }
   selection?: { actions: (ids: string[], clear: () => void) => React.ReactNode }
+  /** All matching rows across pages; defaults to `rows.length`. */
+  total?: number
+  /** [singular, plural] for the count. */
+  noun?: [string, string]
 }) {
   const storageKey = `table:${id}`
   const layout = parse(useSyncExternalStore(subscribe, () => read(storageKey), () => null))
@@ -147,9 +157,11 @@ export function DataTable({ id, columns, rows, empty = 'Nothing here yet.', sort
   const totalWidth = (w: Record<string, number>) => visible.reduce((sum, c) => sum + (w[c.key] ?? MIN_WIDTH * 2), 0) + 44 + (selection ? 44 : 0)
   const tableWidth = widths ? totalWidth(widths) : undefined
   const SortIcon = sort.dir === 'asc' ? ChevronUp : ChevronDown
+  const count = total ?? rows.length
 
   return (
     <div className="space-y-2">
+      {count > 0 && <p className="text-sm text-fg-muted tabular-nums">{count} {noun[count === 1 ? 0 : 1]}</p>}
       {selection && selected.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
           <span className="text-fg-heading tabular-nums">{selected.length} selected</span>
@@ -164,6 +176,7 @@ export function DataTable({ id, columns, rows, empty = 'Nothing here yet.', sort
               {selection && (
                 <th className="w-11 px-3 align-middle">
                   <Checkbox
+                    className={HIT}
                     aria-label={allSelected ? 'Clear selection' : 'Select all'}
                     disabled={rows.length === 0}
                     checked={allSelected ? true : selected.length ? 'indeterminate' : false}
@@ -233,7 +246,7 @@ export function DataTable({ id, columns, rows, empty = 'Nothing here yet.', sort
                 {selection && (
                   <td className="px-3 py-2.5 align-middle">
                     {/* onClick (not onCheckedChange) to see shiftKey; preventDefault on mousedown stops shift from selecting text. */}
-                    <Checkbox aria-label="Select row" checked={selectedSet.has(r.id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} onClick={(e) => pick(e, r.id)} />
+                    <Checkbox className={HIT} aria-label={`Select ${r.label ?? 'row'}`} checked={selectedSet.has(r.id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} onClick={(e) => pick(e, r.id)} />
                   </td>
                 )}
                 {visible.map((c) => (

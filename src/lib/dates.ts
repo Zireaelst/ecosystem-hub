@@ -19,6 +19,11 @@ export function formatEventDate(d: Date, tz: string): string {
   return dayFmt(tz).format(d)
 }
 
+/** Time with zone, e.g. "11:59 PM CET" (deadlines next to a short date). */
+export function formatTime(d: Date, tz: string): string {
+  return timeFmt(tz, true).format(d)
+}
+
 const sameDay = (a: Date, b: Date, tz: string) => dayFmt(tz).format(a) === dayFmt(tz).format(b)
 
 export function formatEventRange(start: Date, end: Date | null, tz: string): string {

@@ -13,6 +13,7 @@ const TABS = [
   ['/submissions', 'Submissions'],
   ['/judging', 'Judging'],
   ['/results', 'Results'],
+  ['/stats', 'Stats'],
 ] as const
 
 export function ManageTabs({ base }: { base: string }) {

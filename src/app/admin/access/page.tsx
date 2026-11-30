@@ -1,14 +1,16 @@
+import type { Prisma } from '@prisma/client'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
 import { DataTable } from '@/components/data-table'
 import { PageHeader } from '@/components/layout/page-header'
+import { Pager } from '@/components/layout/pager'
 import { SearchForm } from '@/components/layout/search-form'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { prisma } from '@/lib/db'
 import { requireSuperAdmin } from '@/lib/guards'
-import { textParam } from '@/lib/params'
+import { pageParam, sortParams, textParam, withFrom } from '@/lib/params'
 import { envSuperAdminEmails } from '@/lib/session'
 import { isPermission } from '@/lib/permissions'
 import { userSearchWhere } from '@/lib/user-search'
@@ -16,29 +18,33 @@ import { DeleteRoleButton, RoleDialog } from './_components/role-dialog'
 
 export const metadata: Metadata = { title: 'Access' }
 
-const PERSON = { id: true, name: true, email: true, isSuperAdmin: true, roles: { select: { role: { select: { label: true } } } }, _count: { select: { permissions: true } } } as const
+const PAGE_SIZE = 50
+const SORTS = ['name', 'email', 'direct'] as const
+const PERSON = { id: true, name: true, email: true, emailVerified: true, isSuperAdmin: true, roles: { select: { role: { select: { label: true } } } }, _count: { select: { permissions: true } } } as const
 
-export default async function AccessPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+export default async function AccessPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; page?: string | string[]; sort?: string | string[]; dir?: string | string[] }> }) {
   await requireSuperAdmin()
-  const q = textParam((await searchParams).q)
-  const [roles, users] = await Promise.all([
+  const sp = await searchParams
+  const q = textParam(sp.q)
+  const page = pageParam(sp.page)
+  const sort = sortParams(sp, SORTS, { key: 'name', dir: 'asc' })
+  const where: Prisma.UserWhereInput = q
+    ? userSearchWhere(q)
+    : { OR: [{ isSuperAdmin: true }, { email: { in: envSuperAdminEmails(), mode: 'insensitive' } }, { roles: { some: {} } }, { permissions: { some: {} } }] }
+  const [roles, rows, total] = await Promise.all([
     prisma.role.findMany({ orderBy: { label: 'asc' }, include: { _count: { select: { users: true } } } }),
-    q
-      ? prisma.user.findMany({ where: userSearchWhere(q), take: 20, orderBy: { name: 'asc' }, select: PERSON })
-      : prisma.user.findMany({
-          where: {
-            OR: [
-              { isSuperAdmin: true },
-              { email: { in: envSuperAdminEmails(), mode: 'insensitive' } },
-              { roles: { some: {} } },
-              { permissions: { some: {} } },
-            ],
-          },
-          take: 50,
-          orderBy: { name: 'asc' },
-          select: PERSON,
-        }),
+    prisma.user.findMany({
+      where,
+      orderBy: [sort.key === 'direct' ? { permissions: { _count: sort.dir } } : { [sort.key]: sort.dir }, { id: 'asc' }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE + 1,
+      select: PERSON,
+    }),
+    prisma.user.count({ where }),
   ])
+  const users = rows.slice(0, PAGE_SIZE)
+  const params = { q, sort: sp.sort ? sort.key : undefined, dir: sp.sort ? sort.dir : undefined }
+  const listParams = { ...params, page: page > 1 ? String(page) : undefined }
   const envAdmins = new Set(envSuperAdminEmails().map((e) => e.toLowerCase()))
 
   return (
@@ -50,10 +56,13 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
       <section className="mb-12">
         <h2 className="mb-1 text-lg">People</h2>
         <p className="mb-4 text-sm text-fg-muted">{q ? 'Search results.' : 'Everyone with any access. Search to find others.'}</p>
-        <SearchForm q={q} placeholder="Search name or email" />
+        <SearchForm q={q} placeholder="Search name or email" keep={params.sort ? { sort: params.sort, dir: params.dir! } : undefined} />
         <DataTable
           id="admin-access-people"
-          empty="No one found."
+          total={total}
+          noun={['person', 'people']}
+          sort={sort}
+          empty={users.length === 0 && page > 1 ? 'Nothing on this page.' : 'No one found.'}
           columns={[
             { key: 'name', label: 'Name', sortable: true, hideable: false },
             { key: 'email', label: 'Email', sortable: true },
@@ -61,12 +70,11 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
             { key: 'direct', label: 'Direct permissions', sortable: true, firstDir: 'desc' },
           ]}
           rows={users.map((u) => {
-            const superAdmin = u.isSuperAdmin || envAdmins.has(u.email.toLowerCase())
+            const superAdmin = u.isSuperAdmin || (u.emailVerified && envAdmins.has(u.email.toLowerCase()))
             return {
               id: u.id,
-              sort: { name: u.name, email: u.email, direct: u._count.permissions },
               cells: {
-                name: <Link href={`/admin/access/users/${u.id}`} className="text-fg-heading underline-offset-4 hover:underline">{u.name}</Link>,
+                name: <Link href={withFrom(`/admin/access/users/${u.id}`, listParams)} className="text-fg-heading underline-offset-4 hover:underline">{u.name}</Link>,
                 email: u.email,
                 access: (
                   <span className="space-x-1">
@@ -79,12 +87,14 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
             }
           })}
         />
+        <Pager page={page} hasMore={rows.length > PAGE_SIZE} params={params} total={total} pageSize={PAGE_SIZE} empty={users.length === 0} />
       </section>
 
       <section>
         <h2 className="mb-3 text-lg">Roles</h2>
         <DataTable
           id="admin-roles"
+          noun={['role', 'roles']}
           empty="No roles yet."
           columns={[
             { key: 'label', label: 'Role', sortable: true, hideable: false },

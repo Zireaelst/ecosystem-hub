@@ -1,10 +1,10 @@
 'use client'
 
-import { createContext, useContext, useState } from 'react'
 import { reviewRegistration, setInviteLink, setRequireApproval } from '@/app/(site)/events/_lib/hackathons/setup-actions'
 import { AnswerList, type AnswerField, type Answers } from '@/components/answer-fields'
 import { ConfirmButton } from '@/components/confirm-button'
 import { CopyButton } from '@/components/copy-button'
+import { DataTable } from '@/components/data-table'
 import { QrCodeDialog } from '@/components/qr-code-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -80,40 +80,19 @@ export function RegistrationDetails({ name, email, fields, answers }: { name: st
   )
 }
 
-const Selection = createContext<{ selected: string[]; toggle: (id: string, on: boolean) => void } | null>(null)
-
-/** Wraps the registrations table: row checkboxes (`SelectRow`) + "select all on this page" + approve selected. */
-export function BulkApprove({ hackathonId, ids, children }: { hackathonId: string; ids: string[]; children: React.ReactNode }) {
-  const [picked, setPicked] = useState<string[]>([])
+/** The registrations table; on review tabs rows are selectable for "Approve N". */
+export function RegistrationTable({ hackathonId, reviewable, ...table }: { hackathonId: string; reviewable: boolean } & Omit<React.ComponentProps<typeof DataTable>, 'selection'>) {
   const { pending, run } = useActionToast()
-  // Only rows on the current page count - paging or approving drops the rest.
-  const selected = picked.filter((id) => ids.includes(id))
-  const toggle = (id: string, on: boolean) => setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)))
-  const all = ids.length > 0 && selected.length === ids.length
   return (
-    <Selection.Provider value={{ selected, toggle }}>
-      <div className="mb-3 flex min-h-11 flex-wrap items-center gap-3">
-        <label className="flex items-center gap-3 text-sm">
-          <Checkbox checked={all ? true : selected.length ? 'indeterminate' : false} disabled={!ids.length} onCheckedChange={(c) => setPicked(c === true ? ids : [])} />
-          Select all on this page
-        </label>
-        {selected.length > 0 && (
-          <Button size="sm" disabled={pending} onClick={() => run(() => reviewRegistration({ hackathonId, participantIds: selected, approve: true }), `Approved ${selected.length}`, () => setPicked([]))}>
-            Approve {selected.length}
+    <DataTable
+      {...table}
+      selection={reviewable ? {
+        actions: (ids, clear) => (
+          <Button size="sm" disabled={pending} onClick={() => run(() => reviewRegistration({ hackathonId, participantIds: ids, approve: true }), `Approved ${ids.length}`, clear)}>
+            Approve {ids.length}
           </Button>
-        )}
-      </div>
-      {children}
-    </Selection.Provider>
-  )
-}
-
-export function SelectRow({ id, label }: { id: string; label: string }) {
-  const ctx = useContext(Selection)!
-  // the label pads the small box to a 44px touch target
-  return (
-    <label className="-m-3 inline-grid size-11 cursor-pointer place-items-center">
-      <Checkbox aria-label={`Select ${label}`} checked={ctx.selected.includes(id)} onCheckedChange={(c) => ctx.toggle(id, c === true)} />
-    </label>
+        ),
+      } : undefined}
+    />
   )
 }

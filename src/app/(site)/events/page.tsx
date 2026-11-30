@@ -30,7 +30,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const outOfRange = page > 1 && events.length === 0
   return (
     <div className="container-page py-14 sm:py-20">
-      <SectionHeading title={<>Events<span className="text-brand">.</span></>}>Hackathons, workshops and meetups for builders in the team1 community. Register on Luma; hackathons run here.</SectionHeading>
+      <SectionHeading as="h1" title={<>Events<span className="text-brand">.</span></>}>Hackathons, workshops and meetups for builders in the team1 community. Register on Luma; hackathons run here.</SectionHeading>
       <nav aria-label="Event time" className="flex gap-1 border-b border-line">
         {(['upcoming', 'past'] as const).map((w) => (
           <Link

@@ -40,11 +40,13 @@ export type ManagedHackathon = NonNullable<Awaited<ReturnType<typeof getManagedH
 
 export const REGISTRATION_SORTS = ['name', 'email', 'createdAt'] as const
 
-/** One page of a hackathon's registrations in one status (organiser view), plus counts per status. */
+/** One page of a hackathon's registrations in one status (organiser view), plus counts per status: `counts` follow the search, `totals` don't. */
 export async function listRegistrations(hackathonId: string, opts: { status: string; q?: string; sort: { key: (typeof REGISTRATION_SORTS)[number]; dir: 'asc' | 'desc' }; page: number; pageSize: number }) {
   const { status, q, sort, page, pageSize } = opts
   const orderBy: Prisma.ParticipantOrderByWithRelationInput = sort.key === 'createdAt' ? { createdAt: sort.dir } : { user: { [sort.key]: sort.dir } }
-  const [rows, counts] = await Promise.all([
+  const byStatus = (where: Prisma.ParticipantWhereInput) =>
+    prisma.participant.groupBy({ by: ['status'], where, _count: true }).then((g) => Object.fromEntries(g.map((c) => [c.status, c._count])) as Record<string, number>)
+  const [rows, counts, totals] = await Promise.all([
     prisma.participant.findMany({
       where: { hackathonId, status, user: userSearchWhere(q) },
       orderBy: [orderBy, { id: 'asc' }],
@@ -52,12 +54,15 @@ export async function listRegistrations(hackathonId: string, opts: { status: str
       take: pageSize + 1,
       include: { user: { select: { name: true, email: true } } },
     }),
-    prisma.participant.groupBy({ by: ['status'], where: { hackathonId }, _count: true }),
+    // Counts follow the search, so the tabs and the pager total match the rows; totals decide which tabs exist.
+    byStatus({ hackathonId, user: userSearchWhere(q) }),
+    q ? byStatus({ hackathonId }) : null,
   ])
   return {
     rows: rows.slice(0, pageSize),
     hasMore: rows.length > pageSize,
-    counts: Object.fromEntries(counts.map((c) => [c.status, c._count])) as Record<string, number>,
+    counts,
+    totals: totals ?? counts,
   }
 }
 
@@ -204,6 +209,7 @@ export async function listJudgeHackathons(userId: string) {
       hackathon: { include: { event: { select: { name: true, coverUrl: true, startAt: true, timezone: true } } } },
       assignments: { where: { entry: { submission: { status: 'active' } } }, select: { review: { select: { submittedAt: true } }, entry: { select: { stage: { select: { judgingClosedAt: true } } } } } },
     },
+    orderBy: { hackathon: { event: { startAt: 'desc' } } },
   })
 }
 
@@ -218,4 +224,14 @@ export async function getJudgeQueue(hackathonId: string, userId: string) {
     orderBy: { createdAt: 'asc' },
   })
   return { judge, assignments }
+}
+
+/** Raw rows for the Stats tab (aggregated in `stats.ts`): user ids, statuses, dates and team snapshots (ids + names). Server-side only - the page renders counts. */
+// ponytail: loads every registration and submission of one hackathon and counts in JS - fine for hundreds to a few thousand; move the counts to groupBy past ~10k registrations.
+export async function getHackathonStats(hackathonId: string) {
+  const [participants, submissions] = await Promise.all([
+    prisma.participant.findMany({ where: { hackathonId }, select: { userId: true, status: true, createdAt: true } }),
+    prisma.submission.findMany({ where: { hackathonId }, select: { status: true, createdAt: true, trackIds: true, entries: { select: { stageId: true, advancedAt: true, teamSnapshot: true } } } }),
+  ])
+  return { participants, submissions }
 }

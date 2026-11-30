@@ -9,7 +9,7 @@ import { SectionCard } from '@/components/section-card'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
 import { prisma } from '@/lib/db'
-import { requireUser } from '@/lib/guards'
+import { denyAccess, denyContext, requireUser } from '@/lib/guards'
 import { portalKeyConfigured } from '@/lib/member-portal'
 import { can } from '@/lib/permissions'
 import { AddMemberDialog, DeleteGroupButton, GroupDialog, MemberActions } from '../_components/group-forms'
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: 'Group' }
 
 export default async function AdminGroupPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser()
-  if (!canSeeGroupsAdmin(user)) notFound()
+  if (!canSeeGroupsAdmin(user)) denyAccess(user, await denyContext())
   const { id } = await params
   // canSeeGroupsAdmin already passed above; stats are only rendered once the group exists
   const [group, stats] = await Promise.all([

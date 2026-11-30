@@ -8,12 +8,13 @@ import { StatusPill } from '@/components/status-pill'
 import { countryName } from '@/lib/countries'
 import { prisma } from '@/lib/db'
 import { requirePermission } from '@/lib/guards'
+import { fromParam } from '@/lib/params'
 import { can } from '@/lib/permissions'
 import { OrgActions } from '../../_components/org-actions'
 
 export const metadata: Metadata = { title: 'University' }
 
-export default async function CampusOrganizationPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CampusOrganizationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string | string[] }> }) {
   const user = await requirePermission('campus.manage')
   const { id } = await params
   const org = await prisma.organization.findUnique({
@@ -30,7 +31,7 @@ export default async function CampusOrganizationPage({ params }: { params: Promi
   const members = org._count.members + org._count.clubMembers
   return (
     <>
-      <BackLink href="/admin/campus/organizations">Universities &amp; clubs</BackLink>
+      <BackLink href={`/admin/campus/organizations${fromParam((await searchParams).from)}`}>Universities &amp; clubs</BackLink>
       <PageHeader title={org.name} description={[org.type === 'university' ? 'University' : 'Blockchain club', countryName(org.country), org.parent?.name].filter(Boolean).join(' · ')} />
       <div className="grid gap-6">
         <SectionCard title="Status">

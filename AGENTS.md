@@ -38,7 +38,7 @@ prisma/schema/<area>.prisma            the area's models (multi-file schema)
 ```
 - **Shared core** - `src/lib/*` (auth, session, permissions, guards, action, audit, db, mailer, api-keys, jobs, logger, monitoring, security-events) and `src/components/{ui,layout}`. Areas import from the core; the core never imports from an area except through the three registries below.
 - **Reads** = Server Components calling `queries.ts`. **Writes** = Server Actions in `actions.ts`, always wrapped in `action()`. `src/app/api/` is only for Better Auth (`api/auth`), `api/health`, the external `api/v1` and future webhooks - don't add internal JSON endpoints for the UI.
-- Never import another area's internals (`_components`, `_lib/queries`, …). If two areas need the same thing, move it to the core in its own PR. Exception: top-level pages that bring areas together (`/`, `/ecosystem`) may show an area's public building blocks (its card component, its public list query).
+- Never import another area's internals (`_components`, `_lib/queries`, …). If two areas need the same thing, move it to the core in its own PR. Exception: top-level pages that bring areas together (`/`, `/ecosystem`, `/dashboard`) may show an area's public building blocks (its card component, its public list query).
 
 ### Adding an area - checklist
 1. Routes + private folders as above. Admin pages under `src/app/admin/<area>/`.
@@ -106,9 +106,10 @@ prisma/schema/<area>.prisma            the area's models (multi-file schema)
 - Logos/favicons are copied from the team1 brand assets - never redrawn. Use `<Logo />`.
 - Icons: `lucide-react` only - don't add another icon library.
 - **Reuse before building** - check these first, extend them rather than hand-rolling a variant:
-  - Forms: `Field` (label + control + hint), `FormDialog` (dialog wrapping one form; closes only on success), `ConfirmButton` (destructive + confirm), `NativeSelect` (`ui/native-select`), `ChipToggle` (multi-select chips), `AnswerFields` / `AnswerList` (organiser-defined questions), hook `useActionToast()` (run an action → toast → refresh; resolves `true` on success).
-  - Tables: `DataTable` for every table (sort, hide/resize columns; `sort` prop for server-side sort on paginated lists) - no raw `ui/table`.
-  - Layout: `PageHeader`, `SectionCard`, `BackLink`, `LinkCard`, `EmptyState`, `SearchForm`, `Pager`, `Logo`, `SiteHeader`, `SiteFooter`. Admin pages render inside the admin shell (`src/app/admin/layout.tsx`: site header on top, then the page container with a sticky grouped sidebar, drawer below `lg`) - no own header.
+  - Forms: `Field` (label + control + hint), `FormDialog` (dialog wrapping one form; closes only on success), `ConfirmButton` (confirm first; red by default, `destructive={false}` for confirmed actions that aren't a loss, e.g. a handover), `NativeSelect` (`ui/native-select`), `ChipToggle` (multi-select chips), `AnswerFields` / `AnswerList` (organiser-defined questions), hook `useActionToast()` (run an action → toast → refresh; resolves `true` on success).
+  - Tables: `DataTable` for every table (sort, hide/resize columns; `sort` prop for server-side sort on paginated lists; `selection` for row checkboxes, rows name themselves via `label`; a count line from `noun`, paginated lists pass `total` across all pages or it counts only the page) - no raw `ui/table`.
+  - Layout: `PageHeader`, `SectionCard`, `BackLink`, `LinkCard`, `EmptyState`, `SearchForm`, `Pager` (`total` + `pageSize` for "Page X of Y", `empty` for a way back from a page past the end), `Logo`, `SiteHeader`, `SiteFooter`. Admin pages render inside the admin shell (`src/app/admin/layout.tsx`: site header on top, then the page container with a sticky grouped sidebar, drawer below `lg`) - no own header.
+  - List to detail: link rows with `withFrom(href, listParams)` and build the detail's `BackLink` with `fromParam(searchParams.from)` (`src/lib/params.ts`, query string only) so going back keeps filter, search, page and sort.
   - List toolbar: `SearchForm` (`?q=`, searches as you type, debounced) and `FilterChip` (URL filters as links) in one wrapping row: `<div className="mb-4 flex flex-wrap items-center gap-3">` + `SearchForm className="mb-0 flex-1 basis-56"`.
   - Dates: `DateTimeInput`, `TimeZoneSelect`.
   - Display: `StatusPill` (tones), `StageStateBadge`, `EventCover` (Luma covers, square), `Markdown`, `ProjectVersionView`.

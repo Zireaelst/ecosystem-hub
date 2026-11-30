@@ -6,7 +6,9 @@ import { Markdown } from '@/components/markdown'
 import { ProjectVersionView } from '@/components/project-version-view'
 import { StatusPill } from '@/components/status-pill'
 import { Button } from '@/components/ui/button'
+import { formatShortDate } from '@/lib/dates'
 import { requireUser } from '@/lib/guards'
+import { getCurrentUser } from '@/lib/session'
 import { MilestonesPanel } from '../_components/milestones'
 import { SealVersionButton } from '../_components/seal-version-button'
 import { TeamPanel } from '../_components/team-panel'
@@ -41,7 +43,7 @@ function VersionItem({ v, activities, c }: { v: { id: string; number: number; no
           {activities.map((a) => (
             <li key={a.id}>
               {a.href ? <Link href={a.href} className="text-fg-body underline-offset-2 hover:text-brand hover:underline">{a.target}</Link> : <span className="text-fg-body">{a.target}</span>}: {a.event}
-              <span className="text-fg-faint"> · {a.createdAt.toISOString().slice(0, 10)}{a.by && ` · ${a.by}`}</span>
+              <span className="text-fg-faint"> · {formatShortDate(a.createdAt, 'UTC')}{a.by && ` · ${a.by}`}</span>
               {a.reason && <span className="block text-fg-faint">“{a.reason}”</span>}
             </li>
           ))}
@@ -52,12 +54,16 @@ function VersionItem({ v, activities, c }: { v: { id: string; number: number; no
           {replaced && <span className="text-fg-faint"> · replaced by a later version</span>}
         </p>
       )}
-      <p className="meta">{(v.sealedAt ?? v.updatedAt).toISOString().slice(0, 10)}</p>
+      <p className="meta">{formatShortDate(v.sealedAt ?? v.updatedAt, 'UTC')}</p>
     </li>
   )
 }
 
-export const metadata: Metadata = { title: 'Project', robots: { index: false } }
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const user = await getCurrentUser()
+  const project = user ? await getProjectForMember((await params).slug, user.id) : null
+  return { title: project?.currentVersion?.name ?? 'Project', robots: { index: false } }
+}
 
 export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {
   const user = await requireUser()

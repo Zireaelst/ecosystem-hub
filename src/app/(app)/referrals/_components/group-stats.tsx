@@ -1,4 +1,4 @@
-import type { ReferralStats } from '../_lib/rules'
+import { TOP_REFERRERS, type ReferralStats } from '../_lib/rules'
 
 export function MonthBars({ perMonth }: { perMonth: ReferralStats['perMonth'] }) {
   const max = Math.max(1, ...perMonth.map((m) => m.count))
@@ -23,12 +23,15 @@ export function GroupStats({ stats }: { stats: ReferralStats & { names: Record<s
       <MonthBars perMonth={stats.perMonth} />
       {stats.perReferrer.length > 0 && (
         <ul className="divide-y divide-line">
-          {stats.perReferrer.map((r) => (
+          {stats.perReferrer.slice(0, TOP_REFERRERS).map((r) => (
             <li key={r.referrerId} className="flex min-h-11 items-center justify-between gap-3">
               <span className="truncate text-fg-body">{stats.names[r.referrerId] ?? 'Deleted user'}</span>
               <span className="tabular-nums text-fg-heading">{r.count}</span>
             </li>
           ))}
+          {stats.perReferrer.length > TOP_REFERRERS && (
+            <li className="flex min-h-11 items-center text-sm text-fg-muted">+{stats.perReferrer.length - TOP_REFERRERS} more</li>
+          )}
         </ul>
       )}
     </div>

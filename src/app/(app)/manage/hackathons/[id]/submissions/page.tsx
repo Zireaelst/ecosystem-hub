@@ -71,9 +71,9 @@ export default async function SubmissionsPage({ params, searchParams }: {
   const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
   return (
     <section className="min-w-0">
-      <SearchForm q={q} placeholder="Search project or team member" />
-      <DataTable id="manage-submissions" sort={sort} empty={q ? 'No submissions found.' : 'No submissions yet.'} columns={columns} rows={shown} />
-      <Pager page={page} hasMore={rows.length > page * PAGE_SIZE} params={{ q, sort: sort.key, dir: sort.dir }} />
+      <SearchForm q={q} placeholder="Search project or team member" keep={sort.key === 'createdAt' ? undefined : { sort: sort.key, dir: sort.dir }} />
+      <DataTable id="manage-submissions" total={rows.length} noun={['project', 'projects']} sort={sort} empty={page > 1 && shown.length === 0 ? 'Nothing on this page.' : q ? 'No submissions found.' : 'No submissions yet.'} columns={columns} rows={shown} />
+      <Pager page={page} hasMore={rows.length > page * PAGE_SIZE} params={{ q, sort: sort.key, dir: sort.dir }} total={rows.length} pageSize={PAGE_SIZE} empty={shown.length === 0} />
     </section>
   )
 }

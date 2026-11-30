@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Info } from 'lucide-react'
 import { DataTable } from '@/components/data-table'
 import { PageHeader } from '@/components/layout/page-header'
-import { Badge } from '@/components/ui/badge'
+import { StatusPill } from '@/components/status-pill'
 import { prisma } from '@/lib/db'
 import { requireSuperAdmin } from '@/lib/guards'
 import { JOBS } from '@/lib/jobs'
@@ -10,24 +10,22 @@ import { RefreshButton, RunNowButton } from './_components/run-now-button'
 
 export const metadata: Metadata = { title: 'Jobs' }
 
-const STATUS_CLASS: Record<string, string> = {
-  success: 'bg-success/15 text-success',
-  partial: 'bg-warning/15 text-warning',
-  failed: 'bg-destructive/15 text-destructive',
-  running: 'bg-info/15 text-info',
-}
+const TONE = { success: 'success', partial: 'warning', failed: 'danger', running: 'info' } as const
 
 function Status({ status }: { status: string }) {
-  return <Badge className={`rounded-full border-0 ${STATUS_CLASS[status] ?? ''}`}>{status}</Badge>
+  return <StatusPill tone={TONE[status as keyof typeof TONE] ?? 'neutral'}>{status}</StatusPill>
 }
 
 const fmt = (d: Date | null) => (d ? d.toISOString().slice(0, 16).replace('T', ' ') : '-')
 
 export default async function JobsPage() {
   await requireSuperAdmin()
-  const runs = await prisma.jobRun.findMany({ orderBy: { startedAt: 'desc' }, take: 50 })
-  const last = new Map<string, (typeof runs)[number]>()
-  for (const r of runs) if (!last.has(r.job)) last.set(r.job, r)
+  const [runs, lastRuns] = await Promise.all([
+    prisma.jobRun.findMany({ orderBy: { startedAt: 'desc' }, take: 50 }),
+    // per job, so a daily job's last run isn't pushed out of the recent 50 by hourly ones
+    Promise.all(JOBS.map((job) => prisma.jobRun.findFirst({ where: { job: job.name }, orderBy: { startedAt: 'desc' }, select: { job: true, status: true, startedAt: true } }))),
+  ])
+  const last = new Map(lastRuns.flatMap((r) => (r ? [[r.job, r] as const] : [])))
 
   return (
     <>
@@ -37,6 +35,7 @@ export default async function JobsPage() {
       <div className="mb-12">
         <DataTable
           id="admin-jobs"
+          noun={['job', 'jobs']}
           columns={[
             { key: 'job', label: 'Job', sortable: true, hideable: false },
             { key: 'cron', label: 'Schedule' },
@@ -69,6 +68,7 @@ export default async function JobsPage() {
       <h2 className="mb-3 text-lg">Recent runs</h2>
       <DataTable
         id="admin-job-runs"
+        noun={['recent run', 'recent runs']}
         empty="No runs yet."
         columns={[
           { key: 'job', label: 'Job', sortable: true, hideable: false },

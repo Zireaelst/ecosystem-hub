@@ -2,6 +2,7 @@ import 'server-only'
 import type { OverviewSource } from '@/app/admin/_lib/overview'
 import { prisma } from '@/lib/db'
 import { canManageEvents } from './access'
+import { eventViewWhere } from './queries'
 
 export const eventsOverview: OverviewSource[] = [
   {
@@ -10,16 +11,16 @@ export const eventsOverview: OverviewSource[] = [
     load: async () => {
       const now = new Date()
       const [upcoming, hackathons, syncErrors] = await Promise.all([
-        prisma.event.count({ where: { status: 'published', startAt: { gte: now } } }),
-        prisma.hackathon.count({ where: { event: { startAt: { gte: now } } } }),
-        prisma.event.count({ where: { syncError: { not: null }, status: { not: 'archived' } } }),
+        prisma.event.count({ where: eventViewWhere('upcoming', now) }),
+        prisma.event.count({ where: eventViewWhere('hackathons', now) }),
+        prisma.event.count({ where: eventViewWhere('syncError', now) }),
       ])
       return {
         stats: [
-          { label: 'Upcoming events', value: upcoming, href: '/admin/events' },
-          { label: 'Upcoming hackathons', value: hackathons, href: '/admin/events' },
+          { label: 'Upcoming events', value: upcoming, href: '/admin/events?view=upcoming' },
+          { label: 'Upcoming hackathons', value: hackathons, href: '/admin/events?view=hackathons' },
         ],
-        todos: [{ label: 'Events whose Luma refresh failed', count: syncErrors, href: '/admin/events' }],
+        todos: [{ label: 'Events whose Luma refresh failed', count: syncErrors, href: '/admin/events?view=syncError' }],
       }
     },
   },

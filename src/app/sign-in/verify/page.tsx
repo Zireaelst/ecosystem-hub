@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { Logo } from '@/components/layout/logo'
 import { reportRejectedNext } from '@/lib/guards'
+import { textParam } from '@/lib/params'
 import { safeNext } from '@/lib/safe-next'
 import { getAuthState } from '@/lib/session'
 import { VerifyForm } from '../_components/verify-form'
@@ -9,8 +10,8 @@ import { VerifyForm } from '../_components/verify-form'
 export const metadata: Metadata = { title: 'Confirm it’s you', robots: { index: false } }
 
 // Second step of a sign-in for accounts with a passkey or authenticator app (src/lib/second-factor.ts).
-export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const rawNext = (await searchParams).next
+export default async function VerifyPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const rawNext = textParam((await searchParams).next, 2000)
   await reportRejectedNext(rawNext)
   const next = safeNext(rawNext)
   const state = await getAuthState()

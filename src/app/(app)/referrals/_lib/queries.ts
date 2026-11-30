@@ -1,6 +1,6 @@
 import 'server-only'
 import { prisma } from '@/lib/db'
-import { referralStats } from './rules'
+import { referralStats, TOP_REFERRERS } from './rules'
 
 // ponytail: stats bucket in JS over all rows; move to SQL GROUP BY when a group passes ~50k referrals.
 
@@ -19,6 +19,6 @@ export async function getMyReferrals(userId: string) {
 export async function getGroupStats(groupId: string) {
   const rows = await prisma.referral.findMany({ where: { groups: { some: { groupId } } }, select: { createdAt: true, referrerId: true } })
   const stats = referralStats(rows, new Date())
-  const users = await prisma.user.findMany({ where: { id: { in: stats.perReferrer.map((r) => r.referrerId) } }, select: { id: true, name: true } })
+  const users = await prisma.user.findMany({ where: { id: { in: stats.perReferrer.slice(0, TOP_REFERRERS).map((r) => r.referrerId) } }, select: { id: true, name: true } })
   return { ...stats, names: Object.fromEntries(users.map((u) => [u.id, u.name])) as Record<string, string> }
 }

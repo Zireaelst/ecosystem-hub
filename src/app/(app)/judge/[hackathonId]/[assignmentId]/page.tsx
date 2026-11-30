@@ -27,6 +27,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ hackath
   const [next, tracks] = await Promise.all([
     prisma.judgeAssignment.findFirst({
       where: { judgeId: a.judgeId, id: { not: a.id }, OR: [{ review: null }, { review: { submittedAt: null } }], entry: { stageId: a.entry.stageId, submission: { status: 'active' } } },
+      orderBy: { createdAt: 'asc' }, // same order as the queue
       select: { id: true },
     }),
     prisma.hackathonTrack.findMany({ where: { id: { in: a.entry.submission.trackIds } }, select: { name: true } }),

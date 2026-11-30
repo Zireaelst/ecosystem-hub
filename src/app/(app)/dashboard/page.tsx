@@ -8,6 +8,7 @@ import { PendingInvites } from '@/app/(app)/projects/_components/pending-invites
 import { ProjectGrid } from '@/app/(app)/projects/_components/project-card'
 import { listMyInvites } from '@/app/(app)/projects/_lib/queries'
 import { getHackathonRoles, listJudgeHackathons, listManagedHackathons } from '@/app/(site)/events/_lib/hackathons/queries'
+import { eventVisibility } from '@/app/(site)/events/_lib/status'
 import { listMyCertificates } from '@/app/(site)/education/_lib/queries'
 import { LinkCard } from '@/components/link-card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -20,7 +21,8 @@ import { requireUser } from '@/lib/guards'
 import { BUILDER_ROLES, hasCompleteBasicProfile } from '@/lib/profile'
 import { cn, initials } from '@/lib/utils'
 import { getUserGroups } from '@/lib/user-groups'
-import { byActivity, byUrgency, hackathonMoment, type HackathonMoment } from './_lib/highlights'
+import { byActivity } from '@/app/(app)/projects/_lib/rules'
+import { byUrgency, hackathonMoment, type HackathonMoment } from './_lib/highlights'
 import { startSteps } from './_lib/start'
 
 const STEP_ICON = { events: CalendarDays, project: FolderGit2, learn: GraduationCap, grants: Coins, team1: Users, invite: Megaphone } as Record<string, LucideIcon>
@@ -31,7 +33,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const user = await requireUser()
   const welcome = (await searchParams).welcome === '1'
   const rolesP = getHackathonRoles(user.id)
-  const [u, allProjects, hackathons, onboardings, { groups }, invites, judging, organising, certificates] = await Promise.all([
+  const [u, allProjects, myHackathons, onboardings, { groups }, invites, judging, organising, certificates] = await Promise.all([
     prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { name: true, country: true, builderRoles: true, image: true } }),
     prisma.project.findMany({
       where: { archivedAt: null, members: { some: { userId: user.id } } },
@@ -49,9 +51,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         status: true,
         hackathon: {
           select: {
+            status: true,
             resultsPublishedAt: true,
             timezone: true,
-            event: { select: { name: true, slug: true, coverUrl: true, startAt: true } },
+            event: { select: { name: true, slug: true, coverUrl: true, startAt: true, status: true } },
             stages: { orderBy: { order: 'asc' }, select: { id: true, name: true, opensAt: true, closesAt: true, judgingClosedAt: true } },
             submissions: { where: { status: 'active', project: { members: { some: { userId: user.id } } } }, select: { entries: { select: { stageId: true } } } },
           },
@@ -65,6 +68,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     rolesP.then((r) => (r.organizer ? listManagedHackathons(user, false) : [])),
     listMyCertificates(user.id),
   ])
+  // Unpublished hackathons too, as long as their page opens (by link at least) - same rule as /events/[slug].
+  const hackathons = myHackathons.filter((p) => eventVisibility(p.hackathon.event.status, p.hackathon.status) !== 'hidden')
   // ponytail: sorts all of the user's projects in memory - fine for a handful, paginate if builders get dozens
   const projects = allProjects.filter((p) => p.currentVersion).sort((a, b) => byActivity(a.currentVersion!, b.currentVersion!)).slice(0, 6)
   // Nothing joined or created yet: lead with next steps instead of empty lists.

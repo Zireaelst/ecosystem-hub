@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { unstable_cache } from 'next/cache'
 import { DataTable } from '@/components/data-table'
 import { FilterChip } from '@/components/filter-chip'
 import { PageHeader } from '@/components/layout/page-header'
@@ -12,6 +13,13 @@ export const metadata: Metadata = { title: 'Audit log' }
 
 const PAGE_SIZE = 100
 
+// The type chips: a distinct over the whole log, so cached for 5 minutes (a new type shows up after that).
+const auditEntityTypes = unstable_cache(
+  () => prisma.auditLog.findMany({ distinct: ['entityType'], select: { entityType: true }, orderBy: { entityType: 'asc' } }),
+  ['audit-entity-types'],
+  { revalidate: 300 },
+)
+
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; type?: string | string[]; page?: string | string[] }> }) {
   await requireSuperAdmin()
   const sp = await searchParams
@@ -21,15 +29,17 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   // ponytail: unindexed ILIKE over the log - fine at this size; add a trigram index if the log grows into millions.
   const search = q ? { OR: [{ action: i }, { entityType: i }, { entityId: i }, { actor: { is: { OR: [{ name: i }, { email: i }] } } }] } : {}
   const page = pageParam(sp.page)
-  const [rows, types] = await Promise.all([
+  const where = { AND: [type ? { entityType: type } : {}, search] }
+  const [rows, types, total] = await Promise.all([
     prisma.auditLog.findMany({
-      where: { AND: [type ? { entityType: type } : {}, search] },
+      where,
       orderBy: { createdAt: 'desc' },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE + 1,
       include: { actor: { select: { name: true, email: true } } },
     }),
-    prisma.auditLog.findMany({ distinct: ['entityType'], select: { entityType: true }, orderBy: { entityType: 'asc' } }),
+    auditEntityTypes(),
+    prisma.auditLog.count({ where }),
   ])
   const entries = rows.slice(0, PAGE_SIZE)
   return (
@@ -45,7 +55,8 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       {/* Newest first; not sortable - the log is paginated by time. */}
       <DataTable
         id="admin-audit"
-        empty={q || type ? 'No entries found.' : 'Nothing logged yet.'}
+        total={total}
+        empty={entries.length === 0 && page > 1 ? 'Nothing on this page.' : q || type ? 'No entries found.' : 'Nothing logged yet.'}
         columns={[
           { key: 'when', label: 'When (UTC)', hideable: false, className: 'whitespace-nowrap' },
           { key: 'who', label: 'Who' },
@@ -57,7 +68,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           className: 'align-top',
           cells: {
             when: e.createdAt.toISOString().slice(0, 16).replace('T', ' '),
-            who: e.actor ? e.actor.name : <span className="text-fg-faint">system</span>,
+            who: e.actor ? e.actor.name : <span className="text-fg-faint">system or deleted user</span>,
             action: (
               <>
                 <code>{e.action}</code>
@@ -73,7 +84,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           },
         }))}
       />
-      <Pager page={page} hasMore={rows.length > PAGE_SIZE} params={{ q, type }} />
+      <Pager page={page} hasMore={rows.length > PAGE_SIZE} params={{ q, type }} total={total} pageSize={PAGE_SIZE} empty={entries.length === 0} />
     </>
   )
 }
