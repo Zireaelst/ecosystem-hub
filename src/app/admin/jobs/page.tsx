@@ -35,6 +35,7 @@ export default async function JobsPage() {
       <div className="mb-12">
         <DataTable
           id="admin-jobs"
+          noun={['job', 'jobs']}
           columns={[
             { key: 'job', label: 'Job', sortable: true, hideable: false },
             { key: 'cron', label: 'Schedule' },
@@ -67,6 +68,7 @@ export default async function JobsPage() {
       <h2 className="mb-3 text-lg">Recent runs</h2>
       <DataTable
         id="admin-job-runs"
+        noun={['run', 'runs']}
         empty="No runs yet."
         columns={[
           { key: 'job', label: 'Job', sortable: true, hideable: false },

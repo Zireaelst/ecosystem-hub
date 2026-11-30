@@ -221,3 +221,12 @@ export async function getJudgeQueue(hackathonId: string, userId: string) {
   })
   return { judge, assignments }
 }
+
+/** Raw rows for the Stats tab (aggregated in `stats.ts`). No personal data beyond user ids. */
+export async function getHackathonStats(hackathonId: string) {
+  const [participants, submissions] = await Promise.all([
+    prisma.participant.findMany({ where: { hackathonId }, select: { userId: true, status: true, createdAt: true } }),
+    prisma.submission.findMany({ where: { hackathonId }, select: { status: true, createdAt: true, trackIds: true, entries: { select: { stageId: true, advancedAt: true, teamSnapshot: true } } } }),
+  ])
+  return { participants, submissions }
+}

@@ -62,6 +62,8 @@ export default async function RegistrationPage({ params, searchParams }: {
       hackathonId={h.id}
       reviewable={reviewable}
       id={`hackathon-registrations-${h.id}`}
+      total={counts[status.key] ?? 0}
+      noun={['registration', 'registrations']}
       sort={sort}
       empty={page > 1 && rows.length === 0 ? 'Nothing on this page.' : q ? 'No one found.' : 'No one here.'}
       columns={[

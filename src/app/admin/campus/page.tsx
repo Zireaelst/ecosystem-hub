@@ -72,6 +72,8 @@ export default async function CampusStudentsPage({ searchParams }: { searchParam
       </div>
       <DataTable
         id="admin-campus-students"
+        total={total}
+        noun={['student', 'students']}
         empty={list.length === 0 && page > 1 ? 'Nothing on this page.' : 'Nobody yet.'}
         columns={[
           { key: 'name', label: 'Name', hideable: false },

@@ -53,6 +53,8 @@ export default async function CampusOrganizationsPage({ searchParams }: { search
       </div>
       <DataTable
         id="admin-campus-orgs"
+        total={total}
+        noun={['organization', 'organizations']}
         empty={list.length === 0 && page > 1 ? 'Nothing on this page.' : 'Nothing here.'}
         columns={[
           { key: 'name', label: 'Name', hideable: false },

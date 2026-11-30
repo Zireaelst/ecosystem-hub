@@ -25,6 +25,7 @@ export default async function ApiKeysPage() {
       </PageHeader>
       <DataTable
         id="admin-api-keys"
+        noun={['key', 'keys']}
         empty="No keys yet."
         columns={[
           { key: 'name', label: 'Name', sortable: true, hideable: false },

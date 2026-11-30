@@ -121,6 +121,7 @@ export function RankingTable({ hackathonId, stageId, rows, canAdvance, criteria,
   return (
     <DataTable
       id="manage-judging-ranking"
+      noun={['submission', 'submissions']}
       empty="No submissions in this stage."
       selection={canAdvance ? {
         actions: (ids, clear) => {

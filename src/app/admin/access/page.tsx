@@ -59,6 +59,8 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
         <SearchForm q={q} placeholder="Search name or email" keep={params.sort ? { sort: params.sort, dir: params.dir! } : undefined} />
         <DataTable
           id="admin-access-people"
+          total={total}
+          noun={['person', 'people']}
           sort={sort}
           empty={users.length === 0 && page > 1 ? 'Nothing on this page.' : 'No one found.'}
           columns={[
@@ -92,6 +94,7 @@ export default async function AccessPage({ searchParams }: { searchParams: Promi
         <h2 className="mb-3 text-lg">Roles</h2>
         <DataTable
           id="admin-roles"
+          noun={['role', 'roles']}
           empty="No roles yet."
           columns={[
             { key: 'label', label: 'Role', sortable: true, hideable: false },

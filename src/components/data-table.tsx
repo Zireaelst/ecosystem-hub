@@ -53,14 +53,19 @@ const parse = (raw: string | null): Layout => { try { return raw ? JSON.parse(ra
  * via `?sort=&dir=` for paginated tables (the page maps the key to an orderBy).
  * Pass `selection` to get row checkboxes (select all / clear, shift-click for a range) and an
  * action bar that renders `selection.actions(ids, clear)` while rows are selected.
+ * A count ("12 projects") sits above the table: `total` for paginated tables (all pages), else the rows given.
  */
-export function DataTable({ id, columns, rows, empty = 'Nothing here yet.', sort: serverSort, selection }: {
+export function DataTable({ id, columns, rows, empty = 'Nothing here yet.', sort: serverSort, selection, total, noun = ['entry', 'entries'] }: {
   id: string
   columns: DataTableColumn[]
   rows: DataTableRow[]
   empty?: React.ReactNode
   sort?: { key: string | null; dir: Dir }
   selection?: { actions: (ids: string[], clear: () => void) => React.ReactNode }
+  /** All matching rows across pages; defaults to `rows.length`. */
+  total?: number
+  /** [singular, plural] for the count. */
+  noun?: [string, string]
 }) {
   const storageKey = `table:${id}`
   const layout = parse(useSyncExternalStore(subscribe, () => read(storageKey), () => null))
@@ -147,9 +152,11 @@ export function DataTable({ id, columns, rows, empty = 'Nothing here yet.', sort
   const totalWidth = (w: Record<string, number>) => visible.reduce((sum, c) => sum + (w[c.key] ?? MIN_WIDTH * 2), 0) + 44 + (selection ? 44 : 0)
   const tableWidth = widths ? totalWidth(widths) : undefined
   const SortIcon = sort.dir === 'asc' ? ChevronUp : ChevronDown
+  const count = total ?? rows.length
 
   return (
     <div className="space-y-2">
+      {count > 0 && <p className="text-sm text-fg-muted tabular-nums">{count} {noun[count === 1 ? 0 : 1]}</p>}
       {selection && selected.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
           <span className="text-fg-heading tabular-nums">{selected.length} selected</span>

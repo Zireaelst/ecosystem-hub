@@ -67,6 +67,8 @@ export default async function AdminEventsPage({ searchParams }: { searchParams: 
       </div>
       <DataTable
         id="admin-events"
+        total={total}
+        noun={['event', 'events']}
         sort={sort}
         empty={events.length === 0 && page > 1 ? 'Nothing on this page.' : q || view ? 'No events found.' : 'No events yet. Add one from Luma to get started.'}
         columns={[

@@ -22,7 +22,7 @@ export default async function AdminGroupsPage() {
   if (!canSeeGroupsAdmin(user)) denyAccess(user, await denyContext())
   const manage = can(user, 'groups.manage')
   const [lastSync, rows, total, chapterCounts] = await Promise.all([
-    // chapter groups are created by the hourly job; show its last run if it failed
+    // chapter groups are created by the daily job (and on member sign-in); show its last run if it failed
     prisma.jobRun.findFirst({ where: { job: chapterGroupsSyncJob.name, status: { not: 'running' } }, orderBy: { startedAt: 'desc' }, select: { status: true, summary: true } }),
     prisma.group.findMany({ orderBy: { name: 'asc' }, include: { _count: { select: { members: true, referrals: true } } } }),
     can(user, 'referrals.view') ? prisma.referral.count() : Promise.resolve(null),
@@ -40,6 +40,7 @@ export default async function AdminGroupsPage() {
       {!portalKeyConfigured() && <p className={notice}>MEMBER_PORTAL_API_KEY is not set - chapter groups get no members and new referrals are snapshotted without them.</p>}
       <DataTable
         id="admin-groups"
+        noun={['group', 'groups']}
         empty="No groups yet."
         columns={[
           { key: 'name', label: 'Group', sortable: true, hideable: false },

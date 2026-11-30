@@ -65,6 +65,8 @@ export default async function ToolingAdminPage({ searchParams }: { searchParams:
       </div>
       <DataTable
         id="admin-tooling"
+        total={total}
+        noun={['listing', 'listings']}
         sort={sort}
         empty={rows.length === 0 && page > 1 ? 'Nothing on this page.' : q || filter !== 'all' ? 'No listings found.' : 'No submissions yet.'}
         columns={[

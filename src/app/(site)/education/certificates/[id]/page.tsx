@@ -67,7 +67,7 @@ export default async function CertificatePage({ params }: Props) {
               </div>
             )}
             <dl className="mt-auto grid w-full gap-4 pt-8 text-left sm:w-[63cqw] sm:grid-cols-3 sm:gap-0 sm:self-start sm:ml-[14.9cqw]">
-              {([['Issued', issued.toUpperCase()], ['Issued by', 'team1 Ecosystem Hub'], ['Certificate ID', cert.id]] as const).map(([k, v]) => (
+              {([['Issued', issued.toUpperCase()], ['Issued by', 'TEAM1 ECOSYSTEM HUB'], ['Certificate ID', cert.id]] as const).map(([k, v]) => (
                 <div key={k}>
                   <dt className="font-heading text-[max(0.95rem,1.66cqw)] font-semibold text-[#a3a3a3]">{k.toUpperCase()}</dt>
                   <dd className="mt-[0.7cqw] break-all text-[max(0.7rem,1.13cqw)] text-[#8c8c8c]">{v}</dd>

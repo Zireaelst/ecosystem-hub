@@ -60,6 +60,7 @@ export function CodeTable({ codes, siteUrl }: { codes: CodeRow[]; siteUrl: strin
   return (
     <DataTable
       id="referral-codes"
+      noun={['code', 'codes']}
       columns={[
         { key: 'code', label: 'Code', sortable: true, hideable: false },
         { key: 'label', label: 'Label', sortable: true },

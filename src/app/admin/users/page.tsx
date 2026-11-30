@@ -39,6 +39,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       <SearchForm q={q} placeholder="Search name or email" />
       <DataTable
         id="admin-users"
+        total={total}
+        noun={['user', 'users']}
         sort={sort}
         empty={users.length === 0 && page > 1 ? 'Nothing on this page.' : 'No users found.'}
         columns={[

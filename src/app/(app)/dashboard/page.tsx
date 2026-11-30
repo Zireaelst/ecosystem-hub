@@ -33,7 +33,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const welcome = (await searchParams).welcome === '1'
   const rolesP = getHackathonRoles(user.id)
   const [u, allProjects, hackathons, onboardings, { groups }, invites, judging, organising, certificates] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { name: true, email: true, country: true, builderRoles: true, image: true } }),
+    prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { name: true, country: true, builderRoles: true, image: true } }),
     prisma.project.findMany({
       where: { archivedAt: null, members: { some: { userId: user.id } } },
       select: {
@@ -44,8 +44,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       },
     }),
     prisma.participant.findMany({
-      // Published hackathons only - a published hackathon is reachable whatever its event's status (eventVisibility).
-      where: { userId: user.id, status: { in: ['active', 'pending'] }, hackathon: { status: 'published' } },
+      where: { userId: user.id, status: { in: ['active', 'pending'] } },
       select: {
         id: true,
         status: true,
@@ -89,8 +88,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       return moment ? [{ ...moment, id: p.id, pending: p.status === 'pending', event: h.event, timezone: h.timezone }] : []
     })
     .sort(byUrgency)
-  // Email sign-ups start with the email's local part as name (auth.ts) - leave it out then, like the profile welcome.
-  const first = u.name === u.email.split('@')[0] ? '' : u.name.trim().split(/\s+/)[0]
+  const first = u.name.split(' ')[0]
   const meta = [countryName(u.country), u.builderRoles.map((r) => BUILDER_ROLES.find((x) => x.id === r)?.name).join(', ')].filter(Boolean)
   return (
     <div className="space-y-10">
@@ -100,7 +98,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <AvatarFallback className="bg-surface-hover text-lg">{initials(u.name)}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
-          <h1 className={cn('text-3xl sm:text-4xl', !welcome && 'truncate')}>{welcome ? <>Welcome to the team1 Ecosystem Hub{first && `, ${first}`}<span className="text-brand">.</span></> : first ? `Hi, ${first}` : 'Hi there'}</h1>
+          <h1 className={cn('text-3xl sm:text-4xl', !welcome && 'truncate')}>{welcome ? <>Welcome to the team1 Ecosystem Hub, {first}<span className="text-brand">.</span></> : `Hi, ${first}`}</h1>
           <p className={cn('mt-1 text-fg-muted', !welcome && 'truncate')}>{welcome ? 'You’re in. Glad to have you - here’s where to start.' : meta.length ? meta.join(' - ') : user.email}</p>
         </div>
         <Button asChild variant="outline"><Link href="/profile">Edit profile</Link></Button>
