@@ -10,7 +10,7 @@ import { SectionHeading } from '@/components/section-heading'
 import { StageStateBadge } from '@/components/stage-state-badge'
 import { Button } from '@/components/ui/button'
 import { BUILDER_HUB_LINKS } from '@/lib/builder-hub'
-import { formatEventRange, formatShortDate, formatTime } from '@/lib/dates'
+import { formatEventDate, formatEventRange, formatShortDate, formatTime } from '@/lib/dates'
 import { readLinks } from '@/lib/link-schemas'
 import { cn } from '@/lib/utils'
 import { LeaveHackathonButton, WithdrawSubmissionButton } from './participant-buttons'
@@ -250,7 +250,8 @@ export function HackathonView({ event, h, signedIn, mine, share, manage }: { eve
                     <div>
                       <h3 className="text-xl">{s.name}</h3>
                       <p className="meta mt-2">{formatEventRange(s.opensAt, s.closesAt, h.timezone)}</p>
-                      <p className="meta mt-1">Closes {formatEventRange(s.closesAt, null, h.timezone)}</p>
+                      {/* a same-day range already ends with the closing time */}
+                      {formatEventDate(s.opensAt, h.timezone) !== formatEventDate(s.closesAt, h.timezone) && <p className="meta mt-1">Closes {formatTime(s.closesAt, h.timezone)}</p>}
                       <div className="mt-3"><StageStateBadge state={state} /></div>
                     </div>
                     <div className="min-w-0 space-y-5">

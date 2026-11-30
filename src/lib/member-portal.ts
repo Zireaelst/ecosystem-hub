@@ -7,13 +7,12 @@ import { z } from 'zod'
 import { prisma } from '@/lib/db'
 import { ensureChapterGroups } from '@/lib/chapter-groups'
 import { isStale, normalizeTier, type PortalTier } from '@/lib/groups'
+import { PORTAL_URL } from '@/lib/portal-url'
 
 // Member portal (members.team1.network). The hub keeps a READ-ONLY copy of each
 // user's tier + chapters incl. primary flag (PortalProfile / PortalChapterMembership), refreshed on
 // sign-in and after 24 h - pages never wait on the portal. Only the sha256 of a
 // VERIFIED email leaves the hub; never log email/hash/key.
-
-const PORTAL_URL = (process.env.MEMBER_PORTAL_URL || 'https://members.team1.network').replace(/\/$/, '')
 
 const memberSchema = z.object({
   tier: z.string().nullable(),

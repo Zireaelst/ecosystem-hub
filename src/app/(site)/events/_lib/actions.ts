@@ -5,17 +5,38 @@ import { z } from 'zod'
 import { action, ActionError, ForbiddenError } from '@/lib/action'
 import { recordAudit } from '@/lib/audit'
 import { prisma } from '@/lib/db'
+import { logger } from '@/lib/logger'
 import { getPortalProfile } from '@/lib/member-portal'
 import type { CurrentUser } from '@/lib/session'
 import { canManageEvents } from './access'
 import { LumaError, parseLumaRef } from './luma'
-import { BLOCKS_PUBLISH_MESSAGE, blocksPublish, PortalEventError } from './portal'
+import { BLOCKS_PUBLISH_MESSAGE, blocksPublish, listPortalEvents, PortalEventError, type PortalEvent } from './portal'
 import { refreshEventFromSource, upsertEvent } from './sync'
 
 // permission 'user' + assertEvents: events.manage OR hackathons.manage (see access.ts).
 function assertEvents(user: CurrentUser) {
   if (!canManageEvents(user)) throw new ForbiddenError('Forbidden')
 }
+
+/**
+ * The import dialog's "team1 events" tab, loaded when the dialog opens instead of on every /admin/events render.
+ * A read through an action on purpose (lazy dialog load). team1 members only - importEvent re-checks.
+ */
+export const loadImportablePortalEvents = action({ schema: z.object({}), permission: 'user' }, async (_input, user) => {
+  assertEvents(user)
+  if (!(await getPortalProfile(user.id))?.tier) return { events: null, error: null, importedIds: [] }
+  const [portal, imported] = await Promise.all([
+    listPortalEvents({ includePrivate: true })
+      .then((r) => ({ events: r.data as PortalEvent[] | null, error: null as string | null }))
+      .catch((err: unknown) => {
+        logger.warn({ err }, '[events] portal events for the import dialog failed')
+        return { events: [] as PortalEvent[] | null, error: 'The member portal is not reachable right now - try again later or paste a Luma link.' as string | null }
+      }),
+    // marks every already-imported event, not just one page's
+    prisma.event.findMany({ select: { lumaEventId: true } }),
+  ])
+  return { ...portal, importedIds: imported.map((e) => e.lumaEventId) }
+})
 
 export const importEvent = action(
   {

@@ -54,7 +54,7 @@ export function TeamPanel({ projectId, members, invites, meId }: { projectId: st
             )}
             {iAmOwner && m.role !== 'owner' ? (
               <div className="flex basis-full pl-9">
-                <ConfirmButton disabled={pending} message={`Make ${m.user.name} the owner? You stay on the team.`} onConfirm={() => run(() => transferOwnership({ projectId, userId: m.userId }), 'Ownership transferred')}>Make owner</ConfirmButton>
+                <ConfirmButton destructive={false} disabled={pending} message={`Make ${m.user.name} the owner? You stay on the team.`} onConfirm={() => run(() => transferOwnership({ projectId, userId: m.userId }), 'Ownership transferred')}>Make owner</ConfirmButton>
                 <ConfirmButton disabled={pending} message={`Remove ${m.user.name} from the team?`} onConfirm={() => run(() => removeMember({ projectId, userId: m.userId }), 'Removed from the team')}>Remove</ConfirmButton>
               </div>
             ) : m.userId === meId && m.role !== 'owner' ? (

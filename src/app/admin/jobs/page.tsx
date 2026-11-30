@@ -68,7 +68,7 @@ export default async function JobsPage() {
       <h2 className="mb-3 text-lg">Recent runs</h2>
       <DataTable
         id="admin-job-runs"
-        noun={['run', 'runs']}
+        noun={['recent run', 'recent runs']}
         empty="No runs yet."
         columns={[
           { key: 'job', label: 'Job', sortable: true, hideable: false },

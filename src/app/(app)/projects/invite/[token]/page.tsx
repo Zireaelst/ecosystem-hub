@@ -29,7 +29,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
     },
   })
   const [invite, me] = await Promise.all([inviteP, prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { emailVerified: true } })])
-  const usable = invite && !invite.revokedAt && !invite.acceptedAt && invite.expiresAt > new Date()
+  const usable = invite && !invite.revokedAt && !invite.acceptedAt && invite.expiresAt > new Date() && !invite.project.archivedAt
   if (!usable) {
     return (
       <div className="mx-auto max-w-lg py-10 text-center">

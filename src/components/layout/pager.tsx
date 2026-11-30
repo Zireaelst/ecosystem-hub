@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 
 /**
  * Prev/next links preserving other query params. Both buttons always render (disabled at the ends) so they never jump.
- * `total` + `pageSize` add "of N"; `empty` (no rows on this page) turns a page past the end into a way back.
+ * `total` + `pageSize` add "of N" (the count itself sits above the table, in DataTable); `empty` (no rows on this page) turns a page past the end into a way back.
  */
 export function Pager({ page, hasMore, params, total, pageSize, empty }: {
   page: number
@@ -20,18 +20,18 @@ export function Pager({ page, hasMore, params, total, pageSize, empty }: {
   return (
     <nav aria-label="Pagination" className="mt-4 flex flex-wrap items-center justify-end gap-2">
       <span className="mr-2 text-sm text-fg-muted tabular-nums">
-        {outOfRange ? `Nothing on page ${page}` : `Page ${page}${pages ? ` of ${pages}` : ''}${total != null ? ` · ${total} total` : ''}`}
+        {outOfRange ? `Nothing on page ${page}` : `Page ${page}${pages ? ` of ${pages}` : ''}`}
       </span>
       {outOfRange ? (
-        <Button asChild variant="outline" size="sm"><Link href={href(1)}>Back to first page</Link></Button>
+        <Button asChild variant="outline"><Link href={href(1)}>Back to first page</Link></Button>
       ) : (
         <>
           {page > 1
-            ? <Button asChild variant="outline" size="sm"><Link href={href(page - 1)}>Previous</Link></Button>
-            : <Button variant="outline" size="sm" disabled>Previous</Button>}
+            ? <Button asChild variant="outline"><Link href={href(page - 1)}>Previous</Link></Button>
+            : <Button variant="outline" disabled>Previous</Button>}
           {hasMore
-            ? <Button asChild variant="outline" size="sm"><Link href={href(page + 1)}>Next</Link></Button>
-            : <Button variant="outline" size="sm" disabled>Next</Button>}
+            ? <Button asChild variant="outline"><Link href={href(page + 1)}>Next</Link></Button>
+            : <Button variant="outline" disabled>Next</Button>}
         </>
       )}
     </nav>

@@ -16,7 +16,7 @@ const PAGE_SIZE = 50
 const SORTS = ['name', 'email', 'createdAt'] as const
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; page?: string | string[]; sort?: string | string[]; dir?: string | string[] }> }) {
-  await requirePermission('users.view')
+  const viewer = await requirePermission('users.view')
   const sp = await searchParams
   const q = textParam(sp.q)
   const page = pageParam(sp.page)
@@ -57,7 +57,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             createdAt: u.createdAt.toISOString().slice(0, 10),
             roles: (
               <span className="space-x-1">
-                {(u.isSuperAdmin || (u.emailVerified && isEnvSuperAdmin(u.email))) && <Badge>Super admin{u.isSuperAdmin ? '' : ' (env)'}</Badge>}
+                {/* break-glass super admins (SUPER_ADMIN_EMAILS) only to super admins, like /admin/access */}
+                {(u.isSuperAdmin || (viewer.isSuperAdmin && u.emailVerified && isEnvSuperAdmin(u.email))) && <Badge>Super admin{u.isSuperAdmin ? '' : ' (env)'}</Badge>}
                 {u.roles.map((r) => <Badge key={r.role.label} variant="secondary">{r.role.label}</Badge>)}
               </span>
             ),

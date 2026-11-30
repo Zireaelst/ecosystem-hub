@@ -1,4 +1,5 @@
 import 'server-only'
+import type { Prisma } from '@prisma/client'
 import { cache } from 'react'
 import { prisma } from '@/lib/db'
 import { eventVisibility } from './status'
@@ -11,6 +12,19 @@ export function upcomingEventWhere(now = new Date()) {
 /** "Past" = the exact complement of upcoming. Not `NOT: upcoming`: SQL NULL logic would drop events without an end. */
 export function pastEventWhere(now = new Date()) {
   return { OR: [{ endAt: { lt: now } }, { endAt: null, startAt: { lt: now } }] }
+}
+
+/** Filters of /admin/events (`?view=`); the /admin overview numbers count the same rows they link to. */
+export const EVENT_VIEWS = { upcoming: 'Upcoming', hackathons: 'Upcoming hackathons', draft: 'Drafts', syncError: 'Refresh failed' } as const
+export type EventView = keyof typeof EVENT_VIEWS
+
+export function eventViewWhere(view: EventView, now: Date): Prisma.EventWhereInput {
+  switch (view) {
+    case 'upcoming': return { status: 'published', startAt: { gte: now } }
+    case 'hackathons': return { hackathon: { isNot: null }, startAt: { gte: now } }
+    case 'draft': return { status: 'draft' }
+    case 'syncError': return { syncError: { not: null }, status: { not: 'archived' } }
+  }
 }
 
 /** Published events, upcoming or past (unlisted ones never). */

@@ -28,9 +28,14 @@ export type DataTableRow = {
   /** Sort values per column; falls back to the cell when it's a string or number. */
   sort?: Record<string, string | number | null | undefined>
   className?: string
+  /** Names the row for its selection checkbox ("Select <label>"). */
+  label?: string
 }
 
 type Dir = 'asc' | 'desc'
+
+/** Pads the 16px checkbox to a 44 x 40px touch target without moving the layout (the click stays on the checkbox, so shift-click works). 40px tall so neighbouring rows don't overlap. */
+const HIT = "relative after:absolute after:-inset-x-3.5 after:-inset-y-3 after:content-['']"
 type Layout = { widths?: Record<string, number>; visible?: Record<string, boolean> }
 
 // Per-viewer layout (column widths + shown/hidden overrides) in localStorage, keyed by the table's `id`.
@@ -171,6 +176,7 @@ export function DataTable({ id, columns, rows, empty = 'Nothing here yet.', sort
               {selection && (
                 <th className="w-11 px-3 align-middle">
                   <Checkbox
+                    className={HIT}
                     aria-label={allSelected ? 'Clear selection' : 'Select all'}
                     disabled={rows.length === 0}
                     checked={allSelected ? true : selected.length ? 'indeterminate' : false}
@@ -240,7 +246,7 @@ export function DataTable({ id, columns, rows, empty = 'Nothing here yet.', sort
                 {selection && (
                   <td className="px-3 py-2.5 align-middle">
                     {/* onClick (not onCheckedChange) to see shiftKey; preventDefault on mousedown stops shift from selecting text. */}
-                    <Checkbox aria-label="Select row" checked={selectedSet.has(r.id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} onClick={(e) => pick(e, r.id)} />
+                    <Checkbox className={HIT} aria-label={`Select ${r.label ?? 'row'}`} checked={selectedSet.has(r.id)} onMouseDown={(e) => e.shiftKey && e.preventDefault()} onClick={(e) => pick(e, r.id)} />
                   </td>
                 )}
                 {visible.map((c) => (

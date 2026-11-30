@@ -5,8 +5,7 @@ import { z } from 'zod'
 import { prisma } from '@/lib/db'
 import { chapterGroupSlug } from '@/lib/groups'
 import { logger } from '@/lib/logger'
-
-const PORTAL_URL = (process.env.MEMBER_PORTAL_URL || 'https://members.team1.network').replace(/\/$/, '')
+import { PORTAL_URL } from '@/lib/portal-url'
 
 /** Create/rename the automatic group of each (live) chapter. Never deletes (keeps stats history). */
 export async function ensureChapterGroups(chapters: { slug: string; name: string }[]): Promise<void> {

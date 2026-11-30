@@ -48,9 +48,9 @@ export default async function RegistrationPage({ params, searchParams }: {
   const q = textParam(sp.q)
   const page = pageParam(sp.page)
   const sort = sortParams(sp, REGISTRATION_SORTS, { key: 'createdAt', dir: 'asc' })
-  const { rows, hasMore, counts } = await listRegistrations(h.id, { status: status.key, q, sort, page, pageSize: PAGE_SIZE })
-  // Empty tabs only clutter - except "To review" while approval is on, and "Registered".
-  const tabs = STATUSES.filter((s) => s.key === status.key || s.key === 'active' || counts[s.key] || (s.key === 'pending' && h.requireApproval))
+  const { rows, hasMore, counts, totals } = await listRegistrations(h.id, { status: status.key, q, sort, page, pageSize: PAGE_SIZE })
+  // Empty tabs only clutter - except "To review" while approval is on, and "Registered". Unfiltered, so a search shows 0 instead of hiding a tab.
+  const tabs = STATUSES.filter((s) => s.key === status.key || s.key === 'active' || totals[s.key] || (s.key === 'pending' && h.requireApproval))
   const reviewable = !settings && (status.key === 'pending' || status.key === 'rejected')
   const inviteUrl = h.inviteToken ? `${siteUrl()}/events/${h.event.slug}/join?invite=${h.inviteToken}` : null
   // Kept on tab links, search and pager; the default sort stays out of the URL.
@@ -77,6 +77,7 @@ export default async function RegistrationPage({ params, searchParams }: {
         const answers = r.answers as Answers
         return {
           id: r.id,
+          label: r.user.name,
           cells: {
             name: <span className="text-fg-heading">{r.user.name}</span>,
             email: r.user.email,
