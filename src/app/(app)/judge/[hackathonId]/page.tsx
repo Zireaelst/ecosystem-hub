@@ -6,14 +6,18 @@ import { ChevronRight } from 'lucide-react'
 import { DataTerms } from '@/app/(site)/events/_components/hackathon/data-terms'
 import { getJudgeQueue } from '@/app/(site)/events/_lib/hackathons/queries'
 import { PageHeader } from '@/components/layout/page-header'
+import { SearchForm } from '@/components/layout/search-form'
 import { StatusPill } from '@/components/status-pill'
 import { requireUser } from '@/lib/guards'
+import { textParam, withFrom } from '@/lib/params'
 
 export const metadata: Metadata = { title: 'Review queue', robots: { index: false } }
 
-export default async function JudgeQueue({ params }: { params: Promise<{ hackathonId: string }> }) {
+export default async function JudgeQueue({ params, searchParams }: { params: Promise<{ hackathonId: string }>; searchParams: Promise<{ q?: string | string[] }> }) {
   const user = await requireUser()
   const { hackathonId } = await params
+  const q0 = textParam((await searchParams).q) ?? ''
+  const needle = q0.toLowerCase()
   const q = await getJudgeQueue(hackathonId, user.id)
   if (!q) notFound()
   if (!q.judge.termsAcceptedAt) {
@@ -31,10 +35,14 @@ export default async function JudgeQueue({ params }: { params: Promise<{ hackath
       <BackLink href="/judge">Judging</BackLink>
       <PageHeader title={q.judge.hackathon.event.name} description="Score each submission on every criterion. Your scores stay private until the organisers close the round." />
       {stages.length === 0 && <p className="text-fg-muted">Nothing assigned to you yet - submissions show up here once they close.</p>}
+      {stages.length > 0 && <SearchForm q={q0} placeholder="Search projects" />}
+      {needle && !q.assignments.some((a) => matches(a.entry.projectVersion, needle)) && <p className="text-fg-muted">No project matches &ldquo;{q0}&rdquo;.</p>}
       <div className="space-y-8">
         {stages.map((s) => {
           const items = q.assignments.filter((a) => a.entry.stage.id === s.id)
           const done = items.filter((a) => a.review?.submittedAt).length
+          const shown = needle ? items.filter((a) => matches(a.entry.projectVersion, needle)) : items
+          if (shown.length === 0) return null
           return (
             <section key={s.id}>
               <div className="mb-3 flex items-baseline justify-between gap-3">
@@ -42,9 +50,9 @@ export default async function JudgeQueue({ params }: { params: Promise<{ hackath
                 <p className="text-sm text-fg-muted">{done}/{items.length} done{s.judgingClosedAt ? ' - closed' : ''}</p>
               </div>
               <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface-2">
-                {items.map((a) => (
+                {shown.map((a) => (
                   <li key={a.id}>
-                    <Link href={`/judge/${hackathonId}/${a.id}`} className="flex min-h-16 items-center gap-4 px-4 py-3 hover:bg-surface-hover">
+                    <Link href={withFrom(`/judge/${hackathonId}/${a.id}`, { q: q0 })} className="flex min-h-16 items-center gap-4 px-4 py-3 hover:bg-surface-hover">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-fg-heading">{a.entry.projectVersion.name}</p>
                         <p className="truncate text-sm text-fg-muted">{a.entry.projectVersion.shortDescription}</p>
@@ -61,4 +69,9 @@ export default async function JudgeQueue({ params }: { params: Promise<{ hackath
       </div>
     </>
   )
+}
+
+/** Search name + short description, case-insensitive. */
+function matches(v: { name: string; shortDescription: string }, needle: string) {
+  return v.name.toLowerCase().includes(needle) || v.shortDescription.toLowerCase().includes(needle)
 }
