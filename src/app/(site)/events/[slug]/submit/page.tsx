@@ -82,6 +82,8 @@ export default async function SubmitPage({ params, searchParams }: { params: Pro
           projectLinks={selectedVersion ? [selectedVersion.websiteUrl, selectedVersion.videoUrl, ...selectedVersion.githubRepos, ...selectedVersion.demoLinks].filter((link): link is string => !!link) : []}
           canCreate={!only}
           tracks={h.tracks}
+          sponsorPrizes={h.prizes.filter((p) => p.kind === 'sponsor')}
+          initialSponsorPrizeIds={mine?.sponsorPrizeIds ?? []}
           blockers={issues.blockers}
           warnings={issues.warnings}
           chooseTracks={canChooseTracks(idx === 0, mine?.trackIds)}

@@ -12,6 +12,7 @@ import { submitToStage } from '@/app/(site)/events/_lib/hackathons/submission-ac
 import { checkTrackSelection, MAX_SUBMISSION_TRACKS } from '@/app/(site)/events/_lib/hackathons/submissions'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { ChipToggle } from '@/components/chip-toggle'
+import { MAX_SPONSOR_PRIZES } from '@/app/(site)/events/_lib/hackathons/sponsor-prizes'
 import { StatusPill } from '@/components/status-pill'
 import { AnswerFields, type AnswerField, type Answers } from '@/components/answer-fields'
 import { Button } from '@/components/ui/button'
@@ -70,6 +71,8 @@ export function SubmitForm(props: {
   blockers: string[]
   warnings: string[]
   tracks: { id: string; name: string }[]
+  sponsorPrizes: { id: string; title: string; sponsor: string | null; eligibilityHint: string | null }[]
+  initialSponsorPrizeIds: string[]
   chooseTracks: boolean
   requireTrackSelection: boolean
   initialTrackIds: string[]
@@ -83,6 +86,7 @@ export function SubmitForm(props: {
   const projectId = props.projectId
   const setProjectId = (id: string) => router.replace(`${props.submitPath}?project=${encodeURIComponent(id)}`, { scroll: false })
   const [trackIds, setTrackIds] = useState(props.initialTrackIds)
+  const [sponsorPrizeIds, setSponsorPrizeIds] = useState(props.initialSponsorPrizeIds)
   const [answers, setAnswers] = useState<Answers>(props.initialAnswers)
   const [preexistingIdea, setPreexisting] = useState(props.initialPreexisting)
   const [builtDuringEvent, setBuilt] = useState(props.initialBuilt)
@@ -191,6 +195,22 @@ export function SubmitForm(props: {
         </fieldset>
       )}
 
+      {props.sponsorPrizes.length > 0 && (
+        <fieldset className="space-y-3">
+          <legend className="text-lg">Sponsor prizes (optional)</legend>
+          <p className="text-sm text-fg-muted">Pick up to {MAX_SPONSOR_PRIZES}. These choices are separate from tracks.</p>
+          {props.sponsorPrizes.map((p) => {
+            const selected = sponsorPrizeIds.includes(p.id)
+            return (
+              <label key={p.id} className="flex min-h-11 items-start gap-3 text-sm">
+                <Checkbox className="mt-0.5" checked={selected} disabled={!selected && sponsorPrizeIds.length >= MAX_SPONSOR_PRIZES} onCheckedChange={(checked) => setSponsorPrizeIds((ids) => checked === true ? [...ids, p.id] : ids.filter((id) => id !== p.id))} />
+                <span>{p.sponsor}: {p.title}{p.eligibilityHint && <span className="block text-fg-muted">{p.eligibilityHint}</span>}</span>
+              </label>
+            )
+          })}
+        </fieldset>
+      )}
+
       <fieldset className="space-y-3">
         <legend className="mb-1 text-lg">Built during the hackathon?</legend>
         <label className="flex items-start gap-3 text-sm">
@@ -232,7 +252,7 @@ export function SubmitForm(props: {
           <Button type="button" disabled={pending || !preview} onClick={() => {
             if (!preview) return
             run(async () => {
-              const result = await submitToStage({ hackathonId: props.hackathonId, stageId: props.stageId, projectId, confirmation: preview.confirmation, trackIds, answers, preexistingIdea, builtDuringEvent })
+              const result = await submitToStage({ hackathonId: props.hackathonId, stageId: props.stageId, projectId, confirmation: preview.confirmation, trackIds, sponsorPrizeIds: props.sponsorPrizes.length ? sponsorPrizeIds : undefined, answers, preexistingIdea, builtDuringEvent })
               if (result.ok) router.push(`/events/${result.data.slug}`)
               return result
             }, props.submittedVersion ? 'Submission updated' : 'Submitted')
