@@ -3,16 +3,20 @@ import { notFound, redirect } from 'next/navigation'
 import { BackLink } from '@/components/back-link'
 import { AnswerList } from '@/components/answer-fields'
 import { BuiltDuringEvent } from '@/components/built-during-event'
+import { CopyButton } from '@/components/copy-button'
 import { ProjectVersionView } from '@/components/project-version-view'
 import { prisma } from '@/lib/db'
 import { requireUser } from '@/lib/guards'
+import { fromParam } from '@/lib/params'
 import { ReviewForm } from './review-form'
 
 export const metadata: Metadata = { title: 'Review', robots: { index: false } }
 
-export default async function ReviewPage({ params }: { params: Promise<{ hackathonId: string; assignmentId: string }> }) {
+export default async function ReviewPage({ params, searchParams }: { params: Promise<{ hackathonId: string; assignmentId: string }>; searchParams: Promise<{ from?: string | string[] }> }) {
   const user = await requireUser()
   const { hackathonId, assignmentId } = await params
+  const from = fromParam((await searchParams).from)
+  const queueHref = `/judge/${hackathonId}${from}`
   const a = await prisma.judgeAssignment.findUnique({
     where: { id: assignmentId },
     include: {
@@ -35,10 +39,13 @@ export default async function ReviewPage({ params }: { params: Promise<{ hackath
   const stage = a.entry.stage
   return (
     <>
-      <BackLink href={`/judge/${hackathonId}`}>Queue</BackLink>
+      <BackLink href={queueHref}>Queue</BackLink>
       <div className="grid gap-8 xl:grid-cols-[1fr_440px]">
         <section className="min-w-0 rounded-xl border border-line bg-surface-2 p-6 sm:p-8">
-          <p className="mb-6 text-sm text-fg-muted">{stage.name} - version {a.entry.projectVersion.number} as submitted{tracks.length ? ` - ${tracks.map((t) => t.name).join(', ')}` : ''}</p>
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <p className="text-sm text-fg-muted">{stage.name} - version {a.entry.projectVersion.number} as submitted{tracks.length ? ` - ${tracks.map((t) => t.name).join(', ')}` : ''}</p>
+            <CopyButton value={`${process.env.NEXT_PUBLIC_SITE_URL || 'https://hub.team1.network'}/judge/${hackathonId}/entry/${a.entryId}`} label="Copy link for other judges" />
+          </div>
           <ProjectVersionView version={a.entry.projectVersion} />
           <div className="mt-8"><BuiltDuringEvent preexisting={a.entry.preexistingIdea} text={a.entry.builtDuringEvent} /></div>
           {stage.fields.length > 0 && (
@@ -63,8 +70,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ hackath
               : null
             }
             submitted={!!a.review?.submittedAt}
-            nextHref={next ? `/judge/${hackathonId}/${next.id}` : null}
-            queueHref={`/judge/${hackathonId}`}
+            nextHref={next ? `/judge/${hackathonId}/${next.id}${from && `?from=${encodeURIComponent(from)}`}` : null}
+            queueHref={queueHref}
           />
         </section>
       </div>
