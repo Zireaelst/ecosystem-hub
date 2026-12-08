@@ -16,7 +16,7 @@ Several developers work here in parallel, mostly each on one area. The structure
 - `pnpm typecheck` · `pnpm lint` · `pnpm test` (vitest, `tests/*.test.ts`, DB-less) · `pnpm build` · `pnpm build:worker`
 - Tests run in Node. DOM tests (`// @vitest-environment jsdom` at the top, e.g. `tests/search-select.test.ts`) are the exception: only for regressions in shared components (`src/components`); areas test their pure rules in `_lib`.
 - Verify every change with `pnpm typecheck && pnpm lint && pnpm test`; extend the matching test file when touching pure libs.
-- Shared agent skills live in `.agents/skills/` (`.claude/skills` is a symlink to it) - `team1-hub-review` reviews a branch or PR against this file and CONTRIBUTING.md. Personal skills go in your home folder, not the repo.
+- Shared agent skills live in `.agents/skills/` (`.claude/skills` is a symlink to it) - `team1-hub-review` reviews a branch or PR against [REVIEW.md](REVIEW.md) (what a review checks; also used by the PR review workflow and `/code-review`). Personal skills go in your home folder, not the repo.
 - Local sign-in without SMTP: request an email code, it is printed in the `pnpm dev` console. Put your email in `SUPER_ADMIN_EMAILS` to get admin.
 
 ## Code structure - route-first areas
@@ -146,72 +146,12 @@ Each area keeps its rules in an `AGENTS.md` next to its code (Claude Code loads 
 - Privacy policy: one policy for all team1 sites, linked as `https://go.team1.network/privacy-policy` (source in the team1-network repo).
 - Analytics: self-hosted Plausible (`NEXT_PUBLIC_PLAUSIBLE_DOMAIN`), no cookies, no banner.
 
-# Basic Behaviour
-
-## 1. Think Before Coding
-
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
-
-Before implementing:
-
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
-
-## 2. Simplicity First
-
-**Minimum code that solves the problem. Nothing speculative.**
-
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
-
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
-
-## 3. Surgical Changes
-
-**Touch only what you must. Clean up only your own mess.**
-
-When editing existing code:
-
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
-
-When your changes create orphans:
-
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
-
-The test: Every changed line should trace directly to the user's request.
-
-## 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-
-## 5. Don'ts
-
-- No em dashes (—) in anything you write. Use a hyphen (-), comma, colon, or parentheses instead.
-- No filler or pleasantries ("Great question!", "You're absolutely right"). Keep answers short and precise.
+## How to work
+- **Think first.** State assumptions; if a request is ambiguous or something is unclear, ask instead of picking silently. Say so when a simpler approach exists.
+- **Simplicity.** Minimum code that solves the problem: no features, abstractions, configurability or error handling for cases that weren't asked for or can't happen.
+- **Surgical changes.** Every changed line traces to the request. Match the existing style; don't improve adjacent code, comments or formatting. Remove what your change made unused; mention unrelated dead code, don't delete it.
+- **Verify.** Turn the task into a check (a bug fix starts with a failing test) and loop until it passes.
+- No em dashes (U+2014): use a hyphen, comma, colon or parentheses. No filler or pleasantries.
 - No git commands or commits unless explicitly asked. The user handles git.
 
 <!-- BEGIN:nextjs-agent-rules -->
