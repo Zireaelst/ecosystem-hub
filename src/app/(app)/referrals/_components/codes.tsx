@@ -46,7 +46,7 @@ function EditLabelDialog({ row }: { row: CodeRow }) {
       submitLabel="Save"
       pending={pending}
       onOpenChange={(o) => { if (o) setLabel(row.label ?? '') }}
-      onSubmit={() => run(() => updateReferralCode({ id: row.id, label, active: row.active }), 'Saved')}
+      onSubmit={() => run(() => updateReferralCode({ id: row.id, field: 'label', label }), 'Saved')}
     >
       <Field id={`label-${row.id}`} label="Label">
         <Input id={`label-${row.id}`} value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} />
@@ -80,7 +80,7 @@ export function CodeTable({ codes, siteUrl }: { codes: CodeRow[]; siteUrl: strin
               {c.active && <CopyButton value={linkFor(siteUrl, c.code)} label="Copy link" />}
               {c.active && <QrCodeDialog value={linkFor(siteUrl, c.code)} filename={`team1-ref-${c.code}`} title={`QR code · ${c.code}`} label="QR code for this link" />}
               <EditLabelDialog row={c} />
-              <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => updateReferralCode({ id: c.id, label: c.label ?? '', active: !c.active }), c.active ? 'Deactivated' : 'Activated')}>
+              <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => updateReferralCode({ id: c.id, field: 'active', active: !c.active }), c.active ? 'Deactivated' : 'Activated')}>
                 {c.active ? 'Deactivate' : 'Activate'}
               </Button>
             </div>
