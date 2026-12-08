@@ -73,6 +73,7 @@ jobs:
           anthropic_workspace_id: wrkspc_01C8KXJK3DcYzxJ4Jiv9XTUY
           github_token: ${{ github.token }}
           allow_fork_prs: "true"
+          show_full_output: "true" # TEMP: debug first run, remove afterwards
           prompt: |
             /team1-hub-review PR #${{ github.event.pull_request.number }}
 
