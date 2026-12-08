@@ -87,7 +87,7 @@ jobs:
             --max-turns 60
             --permission-mode dontAsk
             --allowedTools "Skill,Read(./**),Grep(./**),Glob(./**)"
-            --disallowedTools "Bash,Edit,Write,WebFetch,WebSearch,Read(./.git/**),Read(//proc/**)"
+            --disallowedTools "Bash,Edit,Write,WebFetch,WebSearch,Read(./.git/**),Grep(./.git/**),Glob(./.git/**),Read(//proc/**),Grep(//proc/**),Glob(//proc/**)"
             --json-schema '{"type":"object","properties":{"report":{"type":"string"}},"required":["report"]}'
 
       - name: Post the report
@@ -95,4 +95,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OUTPUT: ${{ steps.review.outputs.structured_output }}
-        run: jq -r '.report' <<< "$OUTPUT" | gh pr comment "$PR" --body-file -
+        # The report read untrusted text: no @mentions (zero-width space after @), below GitHub's 65536 limit.
+        run: |
+          jq -r '.report | gsub("@(?<c>[A-Za-z0-9])"; "@​\(.c)") | .[0:60000]' <<< "$OUTPUT" |
+            gh pr comment "$PR" --body-file -
