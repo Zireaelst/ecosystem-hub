@@ -106,7 +106,7 @@ export default async function HomePage() {
               <dt className="meta mt-2">{label}</dt>
               <dd className="font-heading text-5xl font-medium tracking-[-0.03em] text-fg-heading tabular-nums">
                 {/* stretched link: the whole tile is clickable, dl/dt/dd structure stays valid */}
-                {href ? <Link href={href} className="transition-colors after:absolute after:inset-0 hover:text-brand">{n}</Link> : n}
+                {href ? <Link href={href} aria-label={`${n} ${label}`} className="transition-colors after:absolute after:inset-0 hover:text-brand">{n}</Link> : n}
               </dd>
             </div>
           ))}
