@@ -48,6 +48,5 @@ export const AVAX_COURSES: { part: string; courses: AvaxCourse[] }[] = [
   { part: 'Applications', courses: [
     { slug: 'blockchain/solidity-foundry', title: 'Intro to Solidity', description: 'Learn Solidity basics with Foundry', stage: 'Foundations' },
     { slug: 'blockchain/x402-payment-infrastructure', title: 'x402 Payments', description: 'Instant & permissionless HTTP-native payments on Avalanche', stage: 'Core' },
-    { slug: 'blockchain/encrypted-erc', title: 'Encrypted ERC', description: 'Learn about eERC tokens to add privacy to your applications', stage: 'Core' },
   ] },
 ]
