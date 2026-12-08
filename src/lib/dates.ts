@@ -28,7 +28,13 @@ const sameDay = (a: Date, b: Date, tz: string) => dayFmt(tz).format(a) === dayFm
 
 export function formatEventRange(start: Date, end: Date | null, tz: string): string {
   if (!end) return `${formatEventDate(start, tz)}, ${timeFmt(tz, true).format(start)}`
-  if (sameDay(start, end, tz)) return `${formatEventDate(start, tz)}, ${timeFmt(tz, false).format(start)} – ${timeFmt(tz, true).format(end)}`
+  if (sameDay(start, end, tz)) {
+    const zonedTime = timeFmt(tz, true)
+    const startZone = zonedTime.formatToParts(start).find((part) => part.type === 'timeZoneName')?.value
+    const endZone = zonedTime.formatToParts(end).find((part) => part.type === 'timeZoneName')?.value
+    const startTime = startZone === endZone ? timeFmt(tz, false).format(start) : zonedTime.format(start)
+    return `${formatEventDate(start, tz)}, ${startTime} – ${zonedTime.format(end)}`
+  }
   return `${dayFmt(tz, false).format(start)} – ${formatEventDate(end, tz)}`
 }
 
