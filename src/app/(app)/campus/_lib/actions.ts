@@ -54,11 +54,32 @@ export const mergeOrg = action({ schema: mergeOrgSchema, permission: 'campus.man
   if (source.type !== target.type) throw new ActionError('Only universities with universities, clubs with clubs')
   if (source.type === 'blockchain_club' && source.parentId !== target.parentId) throw new ActionError('Both clubs must belong to the same university')
   if (source.rorId && target.rorId) throw new ActionError('Both are different universities in the university list')
-  const moved = await prisma.$transaction(async (tx) => {
-    // Someone in both keeps their target membership; the rest move over.
-    const inTarget = (await tx.universityMembership.findMany({ where: { universityId: targetId }, select: { userId: true } })).map((m) => m.userId)
-    const members = await tx.universityMembership.updateMany({ where: { universityId: sourceId, userId: { notIn: inTarget } }, data: { universityId: targetId } })
-    await tx.universityMembership.deleteMany({ where: { universityId: sourceId } })
+  const { moved, droppedClubs } = await prisma.$transaction(async (tx) => {
+    // Delete only overlapping source memberships. Their club can fill a gap in
+    // the surviving student membership, but must never overwrite a target club.
+    const droppedClubs = await tx.$queryRaw<{ userId: string; clubId: string; clubPosition: string | null; keptClubId: string }[]>`
+      WITH duplicates AS (
+        DELETE FROM university_memberships AS source
+        USING university_memberships AS target
+        WHERE source."universityId" = ${sourceId}
+          AND target."universityId" = ${targetId}
+          AND source."userId" = target."userId"
+        RETURNING source."userId", source."clubId", source."clubPosition", source.kind,
+          target."clubId" AS "keptClubId"
+      ), carried AS (
+        UPDATE university_memberships AS target
+        SET "clubId" = duplicates."clubId", "clubPosition" = duplicates."clubPosition",
+          "updatedAt" = CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
+        FROM duplicates
+        WHERE target."universityId" = ${targetId} AND target."userId" = duplicates."userId"
+          AND target.kind = 'student' AND duplicates.kind = 'student'
+          AND target."clubId" IS NULL AND duplicates."clubId" IS NOT NULL
+      )
+      SELECT "userId", "clubId", "clubPosition", "keptClubId"
+      FROM duplicates
+      WHERE "clubId" <> "keptClubId"
+    `
+    const members = await tx.universityMembership.updateMany({ where: { universityId: sourceId }, data: { universityId: targetId } })
     const clubMembers = await tx.universityMembership.updateMany({ where: { clubId: sourceId }, data: { clubId: targetId } })
     await tx.organization.updateMany({ where: { parentId: sourceId }, data: { parentId: targetId } })
     await tx.organization.delete({ where: { id: sourceId } })
@@ -66,9 +87,13 @@ export const mergeOrg = action({ schema: mergeOrgSchema, permission: 'campus.man
     await tx.organization.update({ where: { id: targetId }, data: cleanAliases(target.name, [...target.aliases, source.name, ...source.aliases]) })
     // The catalog link moves along, or the picker would offer the source's university as new again.
     if (source.rorId) await tx.organization.update({ where: { id: targetId }, data: { rorId: source.rorId, verified: true } })
-    return members.count + clubMembers.count
+    return { moved: members.count + clubMembers.count, droppedClubs }
   })
-  await recordAudit({ actorId: user.id, action: 'organization.merge', entityType: 'Organization', entityId: targetId, before: { merged: source }, after: { into: targetId, movedMembers: moved } })
+  await recordAudit({
+    actorId: user.id, action: 'organization.merge', entityType: 'Organization', entityId: targetId,
+    before: { merged: source },
+    after: { into: targetId, movedMembers: moved, ...(droppedClubs.length && { droppedClubs }) },
+  })
   revalidatePath('/admin/campus', 'layout')
   return { moved }
 })
