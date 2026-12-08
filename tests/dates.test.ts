@@ -11,6 +11,18 @@ test('same-day range shows one date and both times in the event zone', () => {
   )
 })
 
+test('same-day ranges label both times when daylight saving changes the offset', () => {
+  const zone = 'America/New_York'
+  assert.equal(
+    formatEventRange(new Date('2026-11-01T05:30:00Z'), new Date('2026-11-01T06:30:00Z'), zone),
+    'Sun, Nov 1, 2026, 1:30 AM EDT – 1:30 AM EST',
+  )
+  assert.equal(
+    formatEventRange(new Date('2026-03-08T06:30:00Z'), new Date('2026-03-08T07:30:00Z'), zone),
+    'Sun, Mar 8, 2026, 1:30 AM EST – 3:30 AM EDT',
+  )
+})
+
 test('multi-day range shows both dates', () => {
   assert.equal(
     formatEventRange(new Date('2026-11-14T08:00:00Z'), new Date('2026-11-16T17:00:00Z'), 'Europe/Istanbul'),
