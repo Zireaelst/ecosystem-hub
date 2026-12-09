@@ -4,7 +4,8 @@ import { PrismaClient } from '@prisma/client'
 import { afterAll, expect, test, vi } from 'vitest'
 import { mergeOrg } from '@/app/(app)/campus/_lib/actions'
 
-// Opt in with a migrated, disposable PostgreSQL database. The default suite stays DB-less.
+// On a disposable PostgreSQL database: DATABASE_URL=<url> pnpm db:migrate:deploy
+// Then run: CAMPUS_MERGE_TEST_DATABASE_URL=<url> pnpm test tests/campus-merge.test.ts
 const databaseUrl = process.env.CAMPUS_MERGE_TEST_DATABASE_URL
 const db = databaseUrl ? new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) }) : null
 const { currentUser } = vi.hoisted(() => ({ currentUser: vi.fn() }))
@@ -16,10 +17,13 @@ vi.mock('server-only', () => ({}))
 
 afterAll(async () => { await db?.$disconnect() })
 
-test.skipIf(!db).each([false, true])('university merge preserves the correct club and audits drops (conflict: %s)', async (conflict) => {
+test.skipIf(!db).each(['student without a club', 'student with a club', 'faculty', 'staff'] as const)('university merge preserves the target and audits drops (%s)', async (target) => {
   if (!db) throw new Error('Missing test database')
+  const targetKind = target === 'faculty' || target === 'staff' ? target : 'student'
+  const carried = target === 'student without a club'
   const prefix = randomUUID().slice(0, 12)
   const [sourceId, targetId, sourceClub, targetClub, userId, adminId] = ['source', 'target', 'source-club', 'target-club', 'student', 'admin'].map((part) => `${prefix}-${part}`)
+  const keptClubId = target === 'student with a club' ? targetClub : null
   const memberships = [sourceId, targetId]
   currentUser.mockResolvedValue({ id: adminId, permissions: new Set(['campus.manage']) })
   try {
@@ -28,16 +32,22 @@ test.skipIf(!db).each([false, true])('university merge preserves the correct clu
     await db.organization.createMany({ data: [[sourceClub, sourceId], [targetClub, targetId]].map(([id, parentId]) => ({ id, name: id, normalizedName: id, type: 'blockchain_club', parentId })) })
     await db.universityMembership.createMany({ data: [
       { userId, universityId: sourceId, kind: 'student', fieldOfStudy: 'Business', clubId: sourceClub, clubPosition: 'President' },
-      { userId, universityId: targetId, kind: 'student', fieldOfStudy: 'Engineering', ...(conflict && { clubId: targetClub, clubPosition: 'Treasurer' }) },
+      { userId, universityId: targetId, kind: targetKind, fieldOfStudy: targetKind === 'student' ? 'Engineering' : null, clubId: keptClubId, clubPosition: keptClubId ? 'Treasurer' : null },
     ] })
 
     expect(await mergeOrg({ sourceId, targetId })).toMatchObject({ ok: true })
-    const surviving = await db.universityMembership.findMany({ where: { userId }, select: { universityId: true, fieldOfStudy: true, clubId: true, clubPosition: true } })
-    expect(surviving).toEqual([{ universityId: targetId, fieldOfStudy: 'Engineering', clubId: conflict ? targetClub : sourceClub, clubPosition: conflict ? 'Treasurer' : 'President' }])
+    const surviving = await db.universityMembership.findMany({ where: { userId }, select: { universityId: true, kind: true, fieldOfStudy: true, clubId: true, clubPosition: true } })
+    expect(surviving).toEqual([{
+      universityId: targetId,
+      kind: targetKind,
+      fieldOfStudy: targetKind === 'student' ? 'Engineering' : null,
+      clubId: carried ? sourceClub : keptClubId,
+      clubPosition: carried ? 'President' : keptClubId ? 'Treasurer' : null,
+    }])
     expect(await db.organization.findUnique({ where: { id: sourceClub }, select: { parentId: true } })).toEqual({ parentId: targetId })
     const audit = await db.auditLog.findFirstOrThrow({ where: { entityId: targetId, action: 'organization.merge' } })
-    if (conflict) {
-      expect(audit.after).toMatchObject({ droppedClubs: [{ userId, clubId: sourceClub, clubPosition: 'President', keptClubId: targetClub }] })
+    if (!carried) {
+      expect(audit.after).toMatchObject({ droppedClubs: [{ userId, clubId: sourceClub, clubPosition: 'President', keptClubId }] })
     } else {
       expect(audit.after).not.toHaveProperty('droppedClubs')
     }

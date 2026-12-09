@@ -57,7 +57,7 @@ export const mergeOrg = action({ schema: mergeOrgSchema, permission: 'campus.man
   const { moved, droppedClubs } = await prisma.$transaction(async (tx) => {
     // Delete only overlapping source memberships. Their club can fill a gap in
     // the surviving student membership, but must never overwrite a target club.
-    const droppedClubs = await tx.$queryRaw<{ userId: string; clubId: string; clubPosition: string | null; keptClubId: string }[]>`
+    const droppedClubs = await tx.$queryRaw<{ userId: string; clubId: string; clubPosition: string | null; keptClubId: string | null }[]>`
       WITH duplicates AS (
         DELETE FROM university_memberships AS source
         USING university_memberships AS target
@@ -65,7 +65,7 @@ export const mergeOrg = action({ schema: mergeOrgSchema, permission: 'campus.man
           AND target."universityId" = ${targetId}
           AND source."userId" = target."userId"
         RETURNING source."userId", source."clubId", source."clubPosition", source.kind,
-          target."clubId" AS "keptClubId"
+          target."clubId" AS "keptClubId", target.kind AS "keptKind"
       ), carried AS (
         UPDATE university_memberships AS target
         SET "clubId" = duplicates."clubId", "clubPosition" = duplicates."clubPosition",
@@ -77,7 +77,9 @@ export const mergeOrg = action({ schema: mergeOrgSchema, permission: 'campus.man
       )
       SELECT "userId", "clubId", "clubPosition", "keptClubId"
       FROM duplicates
-      WHERE "clubId" <> "keptClubId"
+      WHERE "clubId" IS NOT NULL
+        AND "clubId" IS DISTINCT FROM "keptClubId"
+        AND NOT (kind = 'student' AND "keptKind" = 'student' AND "keptClubId" IS NULL)
     `
     const members = await tx.universityMembership.updateMany({ where: { universityId: sourceId }, data: { universityId: targetId } })
     const clubMembers = await tx.universityMembership.updateMany({ where: { clubId: sourceId }, data: { clubId: targetId } })
