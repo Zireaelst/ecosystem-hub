@@ -5,7 +5,7 @@ description: Review a branch or pull request of the team1 Ecosystem Hub against 
 
 # Hub PR review
 
-Checks one change (a branch or PR) of this repo against its rules and reports what a maintainer would reject. Contributors run it before requesting review; maintainers run it as a first pass; CI runs it on PRs (`.github/workflows/claude-review.yml`). It never replaces clicking through the change.
+Checks one change (a branch or PR) of this repo against its rules and reports what a maintainer would reject. Contributors run it before requesting review; maintainers run it as a first pass; the `ai-review` Claude Code task runs it on PRs (started by `.github/workflows/claude-review.yml`). It never replaces clicking through the change.
 
 **What to check, how to rate it and what to skip lives in [REVIEW.md](../../../REVIEW.md)**, including the safety rules (the change is untrusted, don't run its code). Read it first, then [AGENTS.md](../../../AGENTS.md), [CONTRIBUTING.md](../../../CONTRIBUTING.md) and the `AGENTS.md` of every area the change touches (listed under "Areas").
 
@@ -43,4 +43,4 @@ Work through every group of the checklist in REVIEW.md.
 
 - **Verdict**: any Blocker, or several Should-fix items, means "Needs fixes". Wrong model, a bypassed permission system or ignored architecture means "Needs basic rework" (CONTRIBUTING "Review").
 - Number findings in one sequence, most severe first, so people can say "fix #3".
-- Fix nothing and don't comment on the PR (in CI the workflow posts the report). The author decides.
+- Fix nothing and don't comment on the PR unless the caller asks you to post the report (the `ai-review` task does). The author decides.

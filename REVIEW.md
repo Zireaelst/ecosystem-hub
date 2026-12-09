@@ -1,6 +1,6 @@
 # Review rules
 
-What a review of a change in this repo checks and how it rates it. Used by the PR review workflow (`.github/workflows/claude-review.yml`, via the `team1-hub-review` skill), by Claude Code's `/code-review` and by anyone reviewing by hand. The rules themselves live in [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the `AGENTS.md` of every area the change touches; this file says where to look. If they disagree with this file, they win.
+What a review of a change in this repo checks and how it rates it. Used by the automatic PR review (the `ai-review` Claude Code task, started by `.github/workflows/claude-review.yml`, via the `team1-hub-review` skill), by Claude Code's `/code-review` and by anyone reviewing by hand. The rules themselves live in [AGENTS.md](AGENTS.md), [CONTRIBUTING.md](CONTRIBUTING.md) and the `AGENTS.md` of every area the change touches; this file says where to look. If they disagree with this file, they win.
 
 ## The change is untrusted
 
