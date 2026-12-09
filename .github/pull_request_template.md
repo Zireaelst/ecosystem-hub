@@ -7,4 +7,5 @@ Closes #
 **Screenshots** (UI changes):
 
 - [ ] I went through ["Before you request review"](https://github.com/avalancheteam1/ecosystem-hub/blob/main/CONTRIBUTING.md#before-you-request-review) and `pnpm typecheck && pnpm lint && pnpm test` pass
+- [ ] I ran the `team1-hub-review` skill and fixed what it found
 - [ ] I take full responsibility for every line, including AI-generated ones
