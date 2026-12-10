@@ -1,0 +1,104 @@
+enum GrantStatus {
+  DRAFT
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum GrantOutcome {
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+}
+
+enum GrantDeliveryStatus {
+  VERIFIED
+  RETURNED
+}
+
+model GrantApplication {
+  id               String          @id @default(cuid())
+  applicantId      String
+  applicant        User            @relation(fields: [applicantId], references: [id], onDelete: Restrict)
+  projectId        String
+  project          Project         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  projectVersionId String?
+  projectVersion   ProjectVersion? @relation(fields: [projectVersionId], references: [id], onDelete: Restrict)
+  status           GrantStatus     @default(DRAFT)
+  answers          Json
+  submittedAt      DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+  milestones       GrantMilestone[]
+  decisions        GrantDecision[]
+
+  @@index([applicantId, updatedAt])
+  @@index([status, submittedAt])
+  @@index([submittedAt])
+  @@index([projectId])
+  @@index([projectVersionId])
+  @@map("grant_applications")
+}
+
+/// One of the project's milestones in an application. The text columns hold the terms as last saved (frozen once
+/// submitted); the live milestone and its evidence are on the project. Unlinked once the project milestone is deleted
+/// (allowed only while no open application holds it).
+model GrantMilestone {
+  id                 String            @id @default(cuid())
+  applicationId      String
+  application        GrantApplication  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  position           Int
+  projectMilestoneId String?
+  projectMilestone   ProjectMilestone? @relation(fields: [projectMilestoneId], references: [id], onDelete: SetNull)
+  title              String
+  description        String
+  deliverable        String            @default("")
+  /// Calendar day `YYYY-MM-DD`
+  targetDate         String?
+  deliveries         GrantDelivery[]
+
+  @@unique([applicationId, position])
+  @@index([projectMilestoneId])
+  @@map("grant_milestones")
+}
+
+/// A reviewer's verdict on one piece of the project milestone's evidence.
+model GrantDelivery {
+  id           String                   @id @default(cuid())
+  milestoneId  String
+  milestone    GrantMilestone           @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  evidenceId   String
+  evidence     ProjectMilestoneEvidence @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+  status       GrantDeliveryStatus
+  note         String
+  /// Staff-only, never shown to the applicant.
+  internalNote String?
+  createdAt    DateTime                 @default(now())
+  reviewerId   String?
+  reviewer    User?               @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([milestoneId, createdAt])
+  @@index([evidenceId])
+  @@index([reviewerId])
+  @@map("grant_deliveries")
+}
+
+model GrantDecision {
+  id            String           @id @default(cuid())
+  applicationId String
+  application   GrantApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  outcome       GrantOutcome
+  note          String
+  /// Staff-only, never shown to the applicant.
+  internalNote  String?
+  createdAt     DateTime         @default(now())
+
+  reviewerId    String?
+  reviewer      User?            @relation(fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@index([reviewerId])
+  @@map("grant_decisions")
+}
