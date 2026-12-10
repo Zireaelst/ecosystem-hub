@@ -28,7 +28,13 @@ const sameDay = (a: Date, b: Date, tz: string) => dayFmt(tz).format(a) === dayFm
 
 export function formatEventRange(start: Date, end: Date | null, tz: string): string {
   if (!end) return `${formatEventDate(start, tz)}, ${timeFmt(tz, true).format(start)}`
-  if (sameDay(start, end, tz)) return `${formatEventDate(start, tz)}, ${timeFmt(tz, false).format(start)} – ${timeFmt(tz, true).format(end)}`
+  if (sameDay(start, end, tz)) {
+    const zonedTime = timeFmt(tz, true)
+    const startZone = zonedTime.formatToParts(start).find((part) => part.type === 'timeZoneName')?.value
+    const endZone = zonedTime.formatToParts(end).find((part) => part.type === 'timeZoneName')?.value
+    const startTime = startZone === endZone ? timeFmt(tz, false).format(start) : zonedTime.format(start)
+    return `${formatEventDate(start, tz)}, ${startTime} – ${zonedTime.format(end)}`
+  }
   return `${dayFmt(tz, false).format(start)} – ${formatEventDate(end, tz)}`
 }
 
@@ -38,6 +44,11 @@ export function formatShortDate(d: Date, tz: string, now = new Date()): string {
   const year = new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric' })
   const withYear = year.format(d) !== year.format(now)
   return new Intl.DateTimeFormat('en-US', { timeZone: zone, month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) }).format(d)
+}
+
+/** A calendar day ("15 Jan 2027"). YYYY-MM-DD days are zone-less: formatted in UTC so every viewer sees the same day. */
+export function formatDay(d: string | Date): string {
+  return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 /** Admin/UTC timestamps: "2026-10-08 05:30 UTC". */

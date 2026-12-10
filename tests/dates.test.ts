@@ -1,6 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { formatEventDate, formatEventRange, formatTime } from '@/lib/dates'
+import { formatDay, formatEventDate, formatEventRange, formatTime } from '@/lib/dates'
 
 const ist = 'Asia/Kolkata'
 
@@ -8,6 +8,18 @@ test('same-day range shows one date and both times in the event zone', () => {
   assert.equal(
     formatEventRange(new Date('2026-10-08T05:30:00Z'), new Date('2026-10-08T08:30:00Z'), ist),
     'Thu, Oct 8, 2026, 11:00 AM – 2:00 PM GMT+5:30',
+  )
+})
+
+test('same-day ranges label both times when daylight saving changes the offset', () => {
+  const zone = 'America/New_York'
+  assert.equal(
+    formatEventRange(new Date('2026-11-01T05:30:00Z'), new Date('2026-11-01T06:30:00Z'), zone),
+    'Sun, Nov 1, 2026, 1:30 AM EDT – 1:30 AM EST',
+  )
+  assert.equal(
+    formatEventRange(new Date('2026-03-08T06:30:00Z'), new Date('2026-03-08T07:30:00Z'), zone),
+    'Sun, Mar 8, 2026, 1:30 AM EST – 3:30 AM EDT',
   )
 })
 
@@ -34,4 +46,9 @@ test('formatRelative: largest whole unit, past and future', async () => {
 
 test('formatTime shows the time with the zone', () => {
   assert.equal(formatTime(new Date('2026-10-08T05:30:00Z'), ist), '11:00 AM GMT+5:30')
+})
+
+test('formatDay shows a calendar day the same in every zone', () => {
+  assert.equal(formatDay('2027-01-15'), '15 Jan 2027')
+  assert.equal(formatDay(new Date('2027-01-15T23:30:00Z')), '15 Jan 2027')
 })

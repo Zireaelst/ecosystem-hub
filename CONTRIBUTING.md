@@ -22,7 +22,7 @@ For anything beyond a small fix, align with us in an issue first - we check it's
 ## What every PR must meet
 
 - **One change per PR.** Touch only what the change needs. Small refactoring that serves the change is fine; larger refactors, mass reformatting or renames get their own PR, aligned first. Unrelated issues go into a separate issue.
-- **No tool files.** Nothing your tools generate for themselves belongs in the repo: AI agent folders and instruction files (`.cursor/`, `.claude/`, `GEMINI.md`, ...), plans, specs and notes written by agents or skills, Playwright output, editor settings. Follow the local working files convention in [AGENTS.md](AGENTS.md): use the gitignored `.local/` directory; `docs/` is for maintained, shared documentation. `AGENTS.md`, `CLAUDE.md` and the shared skills in `.agents/skills/` are the only agent files we keep. Our `.gitignore` covers the tools we use; for anything else yours creates, use your global gitignore (`git config --global core.excludesFile ~/.gitignore`).
+- **No tool files.** Nothing your tools generate for themselves belongs in the repo: AI agent folders and instruction files (`.cursor/`, `.claude/`, `GEMINI.md`, ...), plans, specs and notes written by agents or skills, Playwright output, editor settings. Follow the local working files convention in [AGENTS.md](AGENTS.md): use the gitignored `.local/` directory; `docs/` is for maintained, shared documentation. `AGENTS.md`, `CLAUDE.md`, `REVIEW.md` and the shared skills in `.agents/skills/` are the only agent files we keep. Our `.gitignore` covers the tools we use; for anything else yours creates, use your global gitignore (`git config --global core.excludesFile ~/.gitignore`).
 - **Follow [AGENTS.md](AGENTS.md).** It is the rulebook for structure, permissions, security and design (e.g. every server action goes through `action()`, every admin page calls a guard).
 - **Green checks.** `pnpm typecheck && pnpm lint && pnpm test` pass locally; lint has zero warnings. CI runs the same.
 - **Tests.** New or changed logic comes with tests in `tests/` that fail without your change. A bug fix includes a test that reproduces the bug.
@@ -47,7 +47,7 @@ Required for the PR title, recommended for the commits on your branch (not enfor
 - **Data:** no N+1 queries, only the fields you need, no personal data you don't need.
 - **Docs:** AGENTS.md updated if you added an area, a rule or a convention.
 - **Your diff:** you read it top to bottom yourself.
-- **Agent review:** run the `team1-hub-review` skill (`.agents/skills/`, read by Codex, Cursor, OpenCode, Antigravity and Claude Code) and fix what it finds.
+- **Agent review:** run the `team1-hub-review` skill (`.agents/skills/`, read by Codex, Cursor, OpenCode, Antigravity and Claude Code; the rules are in [REVIEW.md](REVIEW.md)) and fix what it finds. The same review runs on your PR and posts its report as a comment: on open for branches of this repo, for forks once a maintainer adds the `ai-review` label.
 
 ## Dependencies
 

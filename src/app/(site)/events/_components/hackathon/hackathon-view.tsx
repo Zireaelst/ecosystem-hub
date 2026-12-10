@@ -25,7 +25,6 @@ type Event = Omit<DbEvent, 'lumaUrl'> & { lumaUrl: string | null }
 function nextStep(event: Event, h: PublicHackathon, signedIn: boolean, mine: Mine, now: Date): { href?: string; label: string } {
   const open = h.stages[pickOpenStage(h.stages, now, advancedStageIds(mine))]
   if (!h.joined && h.registrationOpensAt && now < h.registrationOpensAt) return { label: `Registration opens ${formatEventRange(h.registrationOpensAt, null, h.timezone)}.` }
-  if (!signedIn) return { href: `/sign-in?next=/events/${event.slug}/join`, label: 'Register for Hackathon' }
   if (h.joined) {
     if (open) {
       const done = mine.some((m) => m.entries.some((e) => e.stageId === open.id))
@@ -39,7 +38,8 @@ function nextStep(event: Event, h: PublicHackathon, signedIn: boolean, mine: Min
   if (h.registration === 'rejected') return { label: 'Your registration wasn’t accepted.' }
   if (h.registrationClosesAt && now >= h.registrationClosesAt) return { label: 'Registration is closed.' }
   if (h.maxParticipants != null && h._count.participants >= h.maxParticipants) return { label: 'This hackathon is full.' }
-  return { href: `/events/${event.slug}/join`, label: 'Register for Hackathon' }
+  const joinHref = `/events/${event.slug}/join`
+  return { href: signedIn ? joinHref : `/sign-in?next=${joinHref}`, label: 'Register for Hackathon' }
 }
 
 export function HackathonView({ event, h, signedIn, mine, share, manage }: { event: Event; h: PublicHackathon; signedIn: boolean; mine: Mine; share: ReactNode; manage?: ReactNode }) {

@@ -67,7 +67,7 @@ export function ReviewForm(props: { assignmentId: string; criteria: Criterion[];
         {!props.locked && (
           <>
             <Button type="button" variant="ghost" disabled={pending} onClick={() => confirm('Declare a conflict of interest? Your review won’t count.') && save(false, true)}>Declare conflict</Button>
-            <Button type="button" variant="outline" disabled={pending} onClick={() => save(false)}>Save draft</Button>
+            {!props.submitted && <Button type="button" variant="outline" disabled={pending} onClick={() => save(false)}>Save draft</Button>}
             <Button type="submit" disabled={pending || total == null}>{props.submitted ? 'Update review' : 'Submit review'}</Button>
           </>
         )}
